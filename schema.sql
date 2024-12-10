@@ -9,6 +9,20 @@ CREATE TABLE User (
     medical_conditions TEXT,
     blood_type VARCHAR(3)
 );
+CREATE TABLE Pool (
+    pool_id INT AUTO_INCREMENT PRIMARY KEY,
+    pool_type VARCHAR(50),
+    depth DECIMAL(5,2),
+    length DECIMAL(5,2),
+    width DECIMAL(5,2),
+    capacity INT
+);
+CREATE TABLE Lane (
+    lane_id INT,
+    pool_id INT,
+    PRIMARY KEY (lane_id, pool_id),
+    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id)
+);
 CREATE TABLE Swimmer (
     user_id INT PRIMARY KEY,
     role VARCHAR(50),
@@ -16,6 +30,31 @@ CREATE TABLE Swimmer (
     proficiency VARCHAR(50),
     membership_type VARCHAR(50),
     FOREIGN KEY (user_id) REFERENCES User(user_id)
+);
+CREATE TABLE Pool_Staff (
+    user_id INT PRIMARY KEY,
+    experience_year INT,
+    shift_schedule VARCHAR(255),
+    address VARCHAR(255),
+    FOREIGN KEY (user_id) REFERENCES User(user_id)
+);
+CREATE TABLE Coach (
+    user_id INT PRIMARY KEY,
+    specialization VARCHAR(255),
+    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id)
+);
+CREATE TABLE Lifeguard (
+    user_id INT PRIMARY KEY,
+    certification_level VARCHAR(50),
+    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id)
+);
+-- LİFEHUARD ANS POOL HAVE M-M RELATIONSHIP
+CREATE TABLE Guards (
+    pool_id INT,
+    lifeguard_id INT,
+    PRIMARY KEY (pool_id, lifeguard_id),
+    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id),
+    FOREIGN KEY (lifeguard_id) REFERENCES Lifeguard(user_id)
 );
 CREATE TABLE Balance (
     balance_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -36,20 +75,8 @@ CREATE TABLE NonMember (
     visit_count INT,
     FOREIGN KEY (user_id) REFERENCES Swimmer(user_id)
 );
-CREATE TABLE Pool (
-    pool_id INT AUTO_INCREMENT PRIMARY KEY,
-    pool_type VARCHAR(50),
-    depth DECIMAL(5,2),
-    length DECIMAL(5,2),
-    width DECIMAL(5,2),
-    capacity INT
-);
-CREATE TABLE Lane (
-    lane_id INT,
-    pool_id INT,
-    PRIMARY KEY (lane_id, pool_id),
-    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id)
-);
+
+
 CREATE TABLE Session (
     session_id INT AUTO_INCREMENT PRIMARY KEY,
     start_time TIME,
@@ -91,8 +118,8 @@ CREATE TABLE Group_Session_Lane (
     FOREIGN KEY (session_id) REFERENCES Group_Session(session_id),
     FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)
 );
---Since a Group_Session can have multiple lanes, 
---we'll need a junction table to associate each group session with multiple lanes.
+-- Since a Group_Session can have multiple lanes, 
+-- we'll need a junction table to associate each group session with multiple lanes.
 CREATE TABLE Private_Session (
     session_id INT PRIMARY KEY,
     lane_id INT,
@@ -106,31 +133,7 @@ CREATE TABLE Practice_Session (
     practice_type VARCHAR(50),
     FOREIGN KEY (session_id) REFERENCES Session(session_id)
 );
-CREATE TABLE Pool_Staff (
-    user_id INT PRIMARY KEY,
-    experience_year INT,
-    shift_schedule VARCHAR(255),
-    address VARCHAR(255),
-    FOREIGN KEY (user_id) REFERENCES User(user_id)
-);
-CREATE TABLE Coach (
-    user_id INT PRIMARY KEY,
-    specialization VARCHAR(255),
-    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id)
-);
-CREATE TABLE Lifeguard (
-    user_id INT PRIMARY KEY,
-    certification_level VARCHAR(50),
-    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id)
-);
---LİFEHUARD ANS POOL HAVE M-M RELATIONSHIP
-CREATE TABLE Guards (
-    pool_id INT,
-    lifeguard_id INT,
-    PRIMARY KEY (pool_id, lifeguard_id),
-    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id),
-    FOREIGN KEY (lifeguard_id) REFERENCES Lifeguard(user_id)
-);
+
 CREATE TABLE Report (
     report_id INT AUTO_INCREMENT PRIMARY KEY,
     admin_id INT,

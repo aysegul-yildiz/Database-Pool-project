@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Book a Session</title>
+</head>
+<body>
+    <h1>Book a Session</h1>
+    <form method="POST">
+        <label for="swimmer_id">Swimmer ID:</label>
+        <input type="number" name="swimmer_id" required><br>
+        
+        <label for="session_id">Select Session:</label>
+        <select name="session_id">
+            {% for session in sessions %}
+            <option value="{{ session.session_id }}">{{ session.start_time }} - {{ session.end_time }}</option>
+            {% endfor %}
+        </select><br>
+
+        <button type="submit">Book Session</button>
+    </form>
+</body>
+</html>
