@@ -1,0 +1,183 @@
+CREATE TABLE User (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    password VARCHAR(255) NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    surname VARCHAR(100) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    date_of_birth DATE,
+    medical_conditions TEXT,
+    blood_type VARCHAR(3)
+);
+CREATE TABLE Swimmer (
+    user_id INT PRIMARY KEY,
+    role VARCHAR(50),
+    access_level VARCHAR(50),
+    proficiency VARCHAR(50),
+    membership_type VARCHAR(50),
+    FOREIGN KEY (user_id) REFERENCES User(user_id)
+);
+CREATE TABLE Balance (
+    balance_id INT AUTO_INCREMENT PRIMARY KEY,
+    swimmer_id INT,
+    card_number VARCHAR(20),
+    current_balance DECIMAL(10,2),
+    session_count INT,
+    FOREIGN KEY (swimmer_id) REFERENCES Swimmer(user_id)
+);
+CREATE TABLE Member (
+    user_id INT PRIMARY KEY,
+    start_date DATE,
+    end_date DATE,
+    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id)
+);
+CREATE TABLE NonMember (
+    user_id INT PRIMARY KEY,
+    visit_count INT,
+    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id)
+);
+CREATE TABLE Pool (
+    pool_id INT AUTO_INCREMENT PRIMARY KEY,
+    pool_type VARCHAR(50),
+    depth DECIMAL(5,2),
+    length DECIMAL(5,2),
+    width DECIMAL(5,2),
+    capacity INT
+);
+CREATE TABLE Lane (
+    lane_id INT,
+    pool_id INT,
+    PRIMARY KEY (lane_id, pool_id),
+    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id)
+);
+CREATE TABLE Session (
+    session_id INT AUTO_INCREMENT PRIMARY KEY,
+    start_time TIME,
+    end_time TIME,
+    medical_restriction TEXT,
+    lane_id INT,
+    pool_id INT,
+    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)
+);
+CREATE TABLE Book (
+    member_id INT,
+    session_id INT,
+    booking_date DATE,
+    PRIMARY KEY (member_id, session_id),
+    FOREIGN KEY (member_id) REFERENCES Member(user_id),
+    FOREIGN KEY (session_id) REFERENCES Session(session_id)
+);
+
+CREATE TABLE Educational_Session (
+    session_id INT PRIMARY KEY,
+    coach_id INT,
+    nonmember_id INT,
+    category_level VARCHAR(50),
+    focus_area VARCHAR(255),
+    FOREIGN KEY (session_id) REFERENCES Session(session_id),
+    FOREIGN KEY (coach_id) REFERENCES Coach(user_id),
+    FOREIGN KEY (nonmember_id) REFERENCES NonMember(user_id)
+);
+CREATE TABLE Group_Session (
+    session_id INT PRIMARY KEY,
+    capacity INT,
+    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id)
+);
+CREATE TABLE Group_Session_Lane (
+    session_id INT,
+    lane_id INT,
+    pool_id INT,
+    PRIMARY KEY (session_id, lane_id, pool_id),
+    FOREIGN KEY (session_id) REFERENCES Group_Session(session_id),
+    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)
+);
+--Since a Group_Session can have multiple lanes, 
+--we'll need a junction table to associate each group session with multiple lanes.
+CREATE TABLE Private_Session (
+    session_id INT PRIMARY KEY,
+    lane_id INT,
+    pool_id INT,
+    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id),
+    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)
+);
+
+CREATE TABLE Practice_Session (
+    session_id INT PRIMARY KEY,
+    practice_type VARCHAR(50),
+    FOREIGN KEY (session_id) REFERENCES Session(session_id)
+);
+CREATE TABLE Pool_Staff (
+    user_id INT PRIMARY KEY,
+    experience_year INT,
+    shift_schedule VARCHAR(255),
+    address VARCHAR(255),
+    FOREIGN KEY (user_id) REFERENCES User(user_id)
+);
+CREATE TABLE Coach (
+    user_id INT PRIMARY KEY,
+    specialization VARCHAR(255),
+    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id)
+);
+CREATE TABLE Lifeguard (
+    user_id INT PRIMARY KEY,
+    certification_level VARCHAR(50),
+    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id)
+);
+--LİFEHUARD ANS POOL HAVE M-M RELATIONSHIP
+CREATE TABLE Guards (
+    pool_id INT,
+    lifeguard_id INT,
+    PRIMARY KEY (pool_id, lifeguard_id),
+    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id),
+    FOREIGN KEY (lifeguard_id) REFERENCES Lifeguard(user_id)
+);
+CREATE TABLE Report (
+    report_id INT AUTO_INCREMENT PRIMARY KEY,
+    admin_id INT,
+    name VARCHAR(100),
+    maxhour_instructor INT,
+    minhour_instructor INT,
+    FOREIGN KEY (admin_id) REFERENCES Admin(admin_id)
+);
+CREATE TABLE Admin (
+    admin_id INT AUTO_INCREMENT PRIMARY KEY,
+    admin_password VARCHAR(255) NOT NULL
+);
+CREATE TABLE Personal_Report (
+    personal_report_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT,
+    end_date DATE,
+    avg_pool_time DECIMAL(5,2),
+    sessions_attended INT,
+    weekly_attendance INT,
+    FOREIGN KEY (user_id) REFERENCES Member(user_id)
+);
+CREATE TABLE Booked_Session (
+    user_id INT,
+    session_id INT,
+    PRIMARY KEY (user_id, session_id),
+    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id),
+    FOREIGN KEY (session_id) REFERENCES Session(session_id)
+);
+CREATE TABLE Comment (
+    rating_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT,
+    session_id INT,
+    rating INT,
+    comment TEXT,
+    rating_date DATE,
+    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id),
+    FOREIGN KEY (session_id) REFERENCES Session(session_id)
+);
+
+INSERT INTO Book (member_id, session_id, booking_date)
+VALUES (1, 101, '2024-12-10');
+
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('securePass123', 'John', 'Doe', '1234567890', 'john.doe@example.com', '1990-05-15', 'None', 'O+');
+
+INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
+VALUES (1, 'Competitive', 'Member', 'Advanced', 'Gold');
+
+INSERT INTO Pool (pool_type, depth, length, width, capacity)
+VALUES ('Olympic', 2.00, 50.00, 25.00, 100);
