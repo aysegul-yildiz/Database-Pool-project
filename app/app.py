@@ -18,52 +18,56 @@ mysql = MySQL(app)
 
 @app.route('/')
 
-@app.route('/login', methods =['GET', 'POST'])
+# Login route
+@app.route('/login', methods=['GET', 'POST'])
 def login():
-    message = ''
-    if request.method == 'POST' and 'username' in request.form and 'password' in request.form:
-        username = request.form['username']
+    if request.method == 'POST' and 'first_name' in request.form and 'password' in request.form:
+        first_name = request.form['first_name']
         password = request.form['password']
         cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
-        cursor.execute('SELECT * FROM User WHERE username = % s AND password = % s', (username, password, ))
+        cursor.execute('SELECT * FROM User WHERE first_name = %s', (first_name,))
         user = cursor.fetchone()
-        if user:              
-            session['loggedin'] = True
-            session['userid'] = user['id']
-            session['username'] = user['username']
-            session['email'] = user['email']
-            message = 'Logged in successfully!'
-            return redirect(url_for('tasks'))
+        
+        if user:
+            if user['password'] == password:  # Password validation
+                session['loggedin'] = True
+                session['userid'] = user['user_id']
+                session['first_name'] = user['first_name']
+                session['email'] = user['email']
+                flash('Logged in successfully!', 'success')  # Success message
+                return redirect(url_for('tasks'))
+            else:
+                flash('Incorrect password. Please try again.', 'danger')  # Incorrect password
         else:
-            message = 'Please enter correct email / password !'
-    return render_template('login.html', message = message)
+            flash('User not found. Please check your first name.', 'danger')  # User does not exist
+    return render_template('login.html')
 
-
-@app.route('/register', methods =['GET', 'POST'])
+# Register route
+@app.route('/register', methods=['GET', 'POST'])
 def register():
-    message = ''
-    if request.method == 'POST' and 'username' in request.form and 'password' in request.form and 'email' in request.form :
-        username = request.form['username']
+    if request.method == 'POST' and 'first_name' in request.form and 'surname' in request.form and 'password' in request.form and 'email' in request.form:
+        first_name = request.form['first_name']
+        surname = request.form['surname']
         password = request.form['password']
         email = request.form['email']
         cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
-        cursor.execute('SELECT * FROM User WHERE username = % s', (username, ))
+        
+        # Check if the email already exists
+        cursor.execute('SELECT * FROM User WHERE email = %s', (email,))
         account = cursor.fetchone()
+        
         if account:
-            message = 'Choose a different username!'
-  
-        elif not username or not password or not email:
-            message = 'Please fill out the form!'
-
+            flash('Email is already registered!', 'danger')  # Duplicate email error
+        elif not first_name or not surname or not password or not email:
+            flash('All fields are required!', 'danger')  # Missing fields
         else:
-            cursor.execute('INSERT INTO User (id, username, email, password) VALUES (NULL, % s, % s, % s)', (username, email, password,))
+            # Insert the new user into the database
+            cursor.execute('INSERT INTO User (first_name, surname, email, password) VALUES (%s, %s, %s, %s)', 
+                           (first_name, surname, email, password,))
             mysql.connection.commit()
-            message = 'User successfully created!'
-
-    elif request.method == 'POST':
-
-        message = 'Please fill all the fields!'
-    return render_template('register.html', message = message)
+            flash('Registration successful! You can now log in.', 'success')  # Registration success
+            return redirect(url_for('login'))
+    return render_template('register.html')
 
 if __name__ == "__main__":
     port = int(os.environ.get('PORT', 5000))

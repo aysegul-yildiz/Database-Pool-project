@@ -140,8 +140,9 @@ CREATE TABLE Report (
     FOREIGN KEY (admin_id) REFERENCES Admin(admin_id)
 );
 CREATE TABLE Admin (
-    admin_id INT AUTO_INCREMENT PRIMARY KEY,
-    admin_password VARCHAR(255) NOT NULL
+    user_id INT PRIMARY KEY,
+    admin_password VARCHAR(255) NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES User(user_id)
 );
 CREATE TABLE Personal_Report (
     personal_report_id INT AUTO_INCREMENT PRIMARY KEY,
