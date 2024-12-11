@@ -1,27 +1,29 @@
-import os
+
 from flask import Flask, render_template, request, redirect, url_for, flash,  session
 from flask_mysqldb import MySQL
-from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
-from models import db, User, Swimmer, Coach, Session, EducationalSession, Book
+from models import db, User, Session, EducationalSession, Book
 
 app = Flask(__name__)
-app.config.from_object('config')
+app.config.from_object('config.Config')
 db.init_app(app)
 mysql = MySQL(app)  
 
 @app.route('/')
 def index():
+    if 'loggedin' not in session:
+        return redirect(url_for('login'))
     return render_template('index.html')
+
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        first_name = request.form.get('first_name')
+        email = request.form.get('email')
         password = request.form.get('password')
 
         # Query the User table
-        user = User.query.filter_by(first_name=first_name).first()
+        user = User.query.filter_by(email=email).first()
 
         if user and user.password == password:
             session['loggedin'] = True
@@ -103,6 +105,6 @@ def create_class():
 
     return render_template('create_class.html')
 
-if __name__ == "__main__":
-    port = int(os.environ.get('PORT', 5000))
-    app.run(debug=True, host='0.0.0.0', port=port)
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
+

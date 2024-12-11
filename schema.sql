@@ -9,6 +9,11 @@ CREATE TABLE User (
     medical_conditions TEXT,
     blood_type VARCHAR(3)
 );
+CREATE TABLE Admin (
+    user_id INT PRIMARY KEY,
+    admin_password VARCHAR(255) NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES User(user_id)
+);
 CREATE TABLE Pool (
     pool_id INT AUTO_INCREMENT PRIMARY KEY,
     pool_type VARCHAR(50),
@@ -140,13 +145,9 @@ CREATE TABLE Report (
     name VARCHAR(100),
     maxhour_instructor INT,
     minhour_instructor INT,
-    FOREIGN KEY (admin_id) REFERENCES Admin(admin_id)
+    FOREIGN KEY (admin_id) REFERENCES Admin(user_id)
 );
-CREATE TABLE Admin (
-    user_id INT PRIMARY KEY,
-    admin_password VARCHAR(255) NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES User(user_id)
-);
+
 CREATE TABLE Personal_Report (
     personal_report_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT,
@@ -174,14 +175,31 @@ CREATE TABLE Comment (
     FOREIGN KEY (session_id) REFERENCES Session(session_id)
 );
 
-INSERT INTO Book (member_id, session_id, booking_date)
-VALUES (1, 101, '2024-12-10');
-
+-- Insert into the User table
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
 VALUES ('securePass123', 'John', 'Doe', '1234567890', 'john.doe@example.com', '1990-05-15', 'None', 'O+');
 
+-- Insert into the Swimmer table (using the user_id from the User table)
 INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
 VALUES (1, 'Competitive', 'Member', 'Advanced', 'Gold');
 
+-- Insert into the Member table (using the user_id from the Swimmer table)
+INSERT INTO Member (user_id, start_date, end_date)
+VALUES (1, '2024-01-01', '2024-12-31');
+
+-- Insert into the Pool table
 INSERT INTO Pool (pool_type, depth, length, width, capacity)
-VALUES ('Olympic', 2.00, 50.00, 25.00, 100);
+VALUES ('Olympic', 2.00, 50.00, 25.00, 100);
+
+-- Insert into the Lane table
+INSERT INTO Lane (lane_id, pool_id)
+VALUES (1, 1);
+
+-- Insert into the Session table
+INSERT INTO Session (session_id, start_time, end_time, medical_restriction, lane_id, pool_id)
+VALUES (101, '10:00:00', '12:00:00', 'None', 1, 1);
+
+-- Now insert into the Book table
+INSERT INTO Book (member_id, session_id, booking_date)
+VALUES (1, 101, '2024-12-10');
+

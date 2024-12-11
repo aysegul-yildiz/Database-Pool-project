@@ -1,6 +1,5 @@
-from flask_sqlalchemy import SQLAlchemy
+from models import db
 
-db = SQLAlchemy()
 
 class User(db.Model):
     __tablename__ = 'User'  # Ensure this matches your database table name
