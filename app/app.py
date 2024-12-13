@@ -1,9 +1,9 @@
 
+import re  
 from flask import Flask, render_template, request, redirect, url_for, flash,  session
 from flask_mysqldb import MySQL
 from datetime import datetime
 from models import db, User, Session, EducationalSession, Book
-
 app = Flask(__name__)
 app.config.from_object('config.Config')
 db.init_app(app)
@@ -41,19 +41,49 @@ def register():
     if request.method == 'POST':
         first_name = request.form.get('first_name')
         surname = request.form.get('surname')
+        phone = request.form.get('phone')
+        # checks the phone format 
+        if not re.match(r'^\+90\(\d{3}\)\d{3} \d{2} \d{2}$', phone):
+            flash('Phone number must be in the format +90(xxx)xxx xx xx', 'danger')
+            return render_template('register.html')
+        date_of_birth = request.form.get('date_of_birth')
+        medical_conditions = request.form.get('medical_conditions')
+        blood_type = request.form.get('blood_type')
+        username = request.form.get('username')
         email = request.form.get('email')
         password = request.form.get('password')
 
-        # Check if email already exists
+        # checks whether all data fields are filled
+        if not all([first_name, surname, phone, username, email, password]):
+            return jsonify({"error": "All fields are required"}), 400
+        # check if email already exists
         if User.query.filter_by(email=email).first():
             flash('Email is already registered!', 'danger')
         else:
             # Create a new user
-            new_user = User(first_name=first_name, surname=surname, email=email, password=password)
-            db.session.add(new_user)
-            db.session.commit()
-            flash('Registration successful! You can now log in.', 'success')
-            return redirect(url_for('login'))
+            new_user = User(
+                first_name=first_name,
+                surname=surname,
+                phone=phone,
+                date_of_birth=date_of_birth,
+                medical_conditions=medical_conditions,
+                blood_type=blood_type,
+                #username=username,
+                email=email,
+                password=password  ### NOTE: Security is overlooked for now
+            )
+
+            try:
+                db.session.add(new_user)
+                db.session.commit()
+
+                flash('Registration successful! You can now log in.', 'success')
+                return redirect(url_for('login'))
+            except Exception as e:
+                db.session.rollback()
+                flash('An error occurred during registration. Please try again.', 'danger')
+                return render_template('register.html')
+        
     return render_template('register.html')
 
 
