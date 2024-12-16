@@ -1,6 +1,6 @@
 
 import re  
-from flask import Flask, render_template, request, redirect, url_for, flash,  session
+from flask import Flask, jsonify, render_template, request, redirect, url_for, flash,  session
 from flask_mysqldb import MySQL
 from datetime import datetime
 from models import db, User, Session, EducationalSession, Book
