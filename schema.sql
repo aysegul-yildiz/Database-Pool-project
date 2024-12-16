@@ -91,19 +91,10 @@ CREATE TABLE Session (
     pool_id INT,
     FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)
 );
-CREATE TABLE Book (
-    member_id INT,
-    session_id INT,
-    booking_date DATE,
-    PRIMARY KEY (member_id, session_id),
-    FOREIGN KEY (member_id) REFERENCES Member(user_id),
-    FOREIGN KEY (session_id) REFERENCES Session(session_id)
-);
 
 CREATE TABLE Educational_Session (
     session_id INT PRIMARY KEY,
     coach_id INT,
-    nonmember_id INT,
     category_level VARCHAR(50),
     focus_area VARCHAR(255),
     FOREIGN KEY (session_id) REFERENCES Session(session_id),
@@ -137,6 +128,23 @@ CREATE TABLE Practice_Session (
     session_id INT PRIMARY KEY,
     practice_type VARCHAR(50),
     FOREIGN KEY (session_id) REFERENCES Session(session_id)
+);
+CREATE TABLE Booking_Member (
+    booking_id INT AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    member_id INT NOT NULL,
+    booking_date DATE NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES Session(session_id),
+    FOREIGN KEY (member_id) REFERENCES Member(user_id)
+);
+
+CREATE TABLE Booking_NonMember (
+    booking_id INT AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    nonmember_id INT NOT NULL,
+    booking_date DATE NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id),
+    FOREIGN KEY (nonmember_id) REFERENCES NonMember(user_id)
 );
 
 CREATE TABLE Report (
