@@ -3,10 +3,8 @@ import re
 from flask import Flask, jsonify, render_template, request, redirect, url_for, flash,  session
 from flask_mysqldb import MySQL
 from datetime import datetime
-from models import db, User, Session, EducationalSession, Book
 app = Flask(__name__)
 app.config.from_object('config.Config')
-db.init_app(app)
 mysql = MySQL(app)  
 
 @app.route('/')
@@ -15,77 +13,67 @@ def index():
         return redirect(url_for('login'))
     return render_template('index.html')
 
-
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
         email = request.form.get('email')
         password = request.form.get('password')
 
-        # Query the User table
-        user = User.query.filter_by(email=email).first()
+        cur = mysql.connection.cursor()
+        cur.execute("SELECT user_id, first_name, email, password FROM users WHERE email = %s", (email,))
+        user = cur.fetchone()
+        cur.close()
 
-        if user and user.password == password:
+        if user and user[3] == password:  # Assuming password is the 4th column (index 3)
             session['loggedin'] = True
-            session['userid'] = user.user_id
-            session['first_name'] = user.first_name
-            session['email'] = user.email
+            session['userid'] = user[0]
+            session['first_name'] = user[1]
+            session['email'] = user[2]
             flash('Logged in successfully!', 'success')
             return redirect(url_for('index'))
         else:
             flash('Invalid credentials!', 'danger')
-    return render_template('login.html')
 
+    return render_template('login.html')
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
         first_name = request.form.get('first_name')
         surname = request.form.get('surname')
         phone = request.form.get('phone')
-        # checks the phone format 
-        if not re.match(r'^\+90\(\d{3}\)\d{3} \d{2} \d{2}$', phone):
-            flash('Phone number must be in the format +90(xxx)xxx xx xx', 'danger')
-            return render_template('register.html')
         date_of_birth = request.form.get('date_of_birth')
         medical_conditions = request.form.get('medical_conditions')
         blood_type = request.form.get('blood_type')
-        username = request.form.get('username')
         email = request.form.get('email')
         password = request.form.get('password')
 
-        # checks whether all data fields are filled
-        if not all([first_name, surname, phone, username, email, password]):
-            return jsonify({"error": "All fields are required"}), 400
-        # check if email already exists
-        if User.query.filter_by(email=email).first():
-            flash('Email is already registered!', 'danger')
+        if not all([first_name, surname, phone, email, password]):
+            flash("All fields are required!", "danger")
+            return render_template('register.html')
+
+        # Check for email existence
+        cur = mysql.connection.cursor()
+        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+        existing_user = cur.fetchone()
+
+        if existing_user:
+            flash("Email is already registered!", "danger")
         else:
-            # Create a new user
-            new_user = User(
-                first_name=first_name,
-                surname=surname,
-                phone=phone,
-                date_of_birth=date_of_birth,
-                medical_conditions=medical_conditions,
-                blood_type=blood_type,
-                #username=username,
-                email=email,
-                password=password  ### NOTE: Security is overlooked for now
-            )
-
             try:
-                db.session.add(new_user)
-                db.session.commit()
-
-                flash('Registration successful! You can now log in.', 'success')
-                return redirect(url_for('login'))
+                cur.execute("""
+                    INSERT INTO users (first_name, surname, phone, date_of_birth, 
+                                       medical_conditions, blood_type, email, password) 
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """, (first_name, surname, phone, date_of_birth, medical_conditions, 
+                      blood_type, email, password))
+                mysql.connection.commit()
+                flash("Registration successful!", "success")
             except Exception as e:
-                db.session.rollback()
-                flash('An error occurred during registration. Please try again.', 'danger')
-                return render_template('register.html')
-        
+                flash("An error occurred during registration. Please try again.", "danger")
+            finally:
+                cur.close()
+                return redirect(url_for('login'))
     return render_template('register.html')
-
 
 @app.route('/book_session', methods=['GET', 'POST'])
 def book_session():
@@ -94,20 +82,30 @@ def book_session():
         session_id = request.form.get('session_id')
         booking_date = datetime.today().date()
 
+        cur = mysql.connection.cursor()
         # Check for existing booking
-        existing_booking = Book.query.filter_by(member_id=swimmer_id, session_id=session_id).first()
-        if existing_booking:
-            flash("You already have a booking for this timeslot!", 'danger')
-            return redirect(url_for('book_session'))
+        cur.execute("SELECT * FROM bookings WHERE member_id = %s AND session_id = %s", 
+                    (swimmer_id, session_id))
+        existing_booking = cur.fetchone()
 
-        # Create a new booking
-        new_booking = Book(member_id=swimmer_id, session_id=session_id, booking_date=booking_date)
-        db.session.add(new_booking)
-        db.session.commit()
-        flash("Booking successful!", 'success')
+        if existing_booking:
+            flash("You already have a booking for this timeslot!", "danger")
+        else:
+            cur.execute("""
+                INSERT INTO bookings (member_id, session_id, booking_date) 
+                VALUES (%s, %s, %s)
+            """, (swimmer_id, session_id, booking_date))
+            mysql.connection.commit()
+            flash("Booking successful!", "success")
+        cur.close()
         return redirect(url_for('index'))
 
-    sessions = Session.query.all()
+    # Fetch all sessions
+    cur = mysql.connection.cursor()
+    cur.execute("SELECT session_id, start_time, end_time FROM sessions")
+    sessions = cur.fetchall()
+    cur.close()
+
     return render_template('book_session.html', sessions=sessions)
 
 
@@ -119,21 +117,30 @@ def create_class():
         end_time = request.form['end_time']
         category_level = request.form.get('category_level', None)
 
-        # Create a new session
-        new_session = Session(start_time=start_time, end_time=end_time)
-        db.session.add(new_session)
-        db.session.commit()
+        cur = mysql.connection.cursor()
 
-        # Create educational session if category_level is provided
+        # Insert session
+        cur.execute("""
+            INSERT INTO sessions (start_time, end_time) 
+            VALUES (%s, %s)
+        """, (start_time, end_time))
+        session_id = cur.lastrowid  # Get the ID of the newly created session
+
+        # Insert educational session if needed
         if category_level:
-            edu_session = EducationalSession(session_id=new_session.session_id, coach_id=coach_id, category_level=category_level)
-            db.session.add(edu_session)
-            db.session.commit()
+            cur.execute("""
+                INSERT INTO educational_sessions (session_id, coach_id, category_level)
+                VALUES (%s, %s, %s)
+            """, (session_id, coach_id, category_level))
+        mysql.connection.commit()
+        cur.close()
 
-        flash("Class created successfully!", 'success')
+        flash("Class created successfully!", "success")
         return redirect(url_for('index'))
 
     return render_template('create_class.html')
+
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
