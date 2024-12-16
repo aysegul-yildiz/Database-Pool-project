@@ -1,7 +1,9 @@
 class Config:
     DEBUG = True
-    SQLALCHEMY_DATABASE_URI = 'mysql://root:password@db:3306/databasepoolproject'
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    MYSQL_HOST = 'db'           # Name of the MySQL service in Docker Compose
+    MYSQL_USER = 'root'         # MySQL username
+    MYSQL_PASSWORD = 'password' # MySQL root password
+    MYSQL_DB = 'databasepoolproject'  # Name of the database
+    MYSQL_PORT = 3306           # Port MySQL listens on
     SECRET_KEY = 'pool_secret_key'
     WTF_CSRF_ENABLED = False
-

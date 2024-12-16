@@ -20,7 +20,7 @@ def login():
         password = request.form.get('password')
 
         cur = mysql.connection.cursor()
-        cur.execute("SELECT user_id, first_name, email, password FROM users WHERE email = %s", (email,))
+        cur.execute("SELECT user_id, first_name, email, password FROM User WHERE email = %s", (email,))
         user = cur.fetchone()
         cur.close()
 
@@ -53,7 +53,7 @@ def register():
 
         # Check for email existence
         cur = mysql.connection.cursor()
-        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+        cur.execute("SELECT * FROM User WHERE email = %s", (email,))
         existing_user = cur.fetchone()
 
         if existing_user:
@@ -84,7 +84,7 @@ def book_session():
 
         cur = mysql.connection.cursor()
         # Check for existing booking
-        cur.execute("SELECT * FROM bookings WHERE member_id = %s AND session_id = %s", 
+        cur.execute("SELECT * FROM Book WHERE member_id = %s AND session_id = %s", 
                     (swimmer_id, session_id))
         existing_booking = cur.fetchone()
 
@@ -102,12 +102,11 @@ def book_session():
 
     # Fetch all sessions
     cur = mysql.connection.cursor()
-    cur.execute("SELECT session_id, start_time, end_time FROM sessions")
-    sessions = cur.fetchall()
+    cur.execute("SELECT session_id, start_time, end_time FROM Session")
+    Session = cur.fetchall()
     cur.close()
 
-    return render_template('book_session.html', sessions=sessions)
-
+    return render_template('book_session.html', Session=Session)
 
 @app.route('/create_class', methods=['GET', 'POST'])
 def create_class():
@@ -118,28 +117,40 @@ def create_class():
         category_level = request.form.get('category_level', None)
 
         cur = mysql.connection.cursor()
+        
+        # Validate coach_id
+        cur.execute("SELECT * FROM Coach WHERE user_id = %s", (coach_id,))
+        coach = cur.fetchone()
+        if not coach:
+            flash("Invalid coach ID!", "danger")
+            cur.close()
+            return render_template('create_class.html')
 
         # Insert session
-        cur.execute("""
-            INSERT INTO sessions (start_time, end_time) 
-            VALUES (%s, %s)
-        """, (start_time, end_time))
-        session_id = cur.lastrowid  # Get the ID of the newly created session
-
-        # Insert educational session if needed
-        if category_level:
+        try:
             cur.execute("""
-                INSERT INTO educational_sessions (session_id, coach_id, category_level)
-                VALUES (%s, %s, %s)
-            """, (session_id, coach_id, category_level))
-        mysql.connection.commit()
-        cur.close()
+                INSERT INTO Session (start_time, end_time) 
+                VALUES (%s, %s)
+            """, (start_time, end_time))
+            session_id = cur.lastrowid
 
-        flash("Class created successfully!", "success")
+            # Insert educational session if needed
+            if category_level:
+                cur.execute("""
+                    INSERT INTO Educational_Session (session_id, coach_id, category_level)
+                    VALUES (%s, %s, %s)
+                """, (session_id, coach_id, category_level))
+            mysql.connection.commit()
+            flash("Class created successfully!", "success")
+        except Exception as e:
+            mysql.connection.rollback()
+            flash("An error occurred: " + str(e), "danger")
+        finally:
+            cur.close()
+
         return redirect(url_for('index'))
 
     return render_template('create_class.html')
-
 
 
 if __name__ == '__main__':

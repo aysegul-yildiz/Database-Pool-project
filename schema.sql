@@ -203,3 +203,16 @@ VALUES (101, '10:00:00', '12:00:00', 'None', 1, 1);
 INSERT INTO Book (member_id, session_id, booking_date)
 VALUES (1, 101, '2024-12-10');
 
+-- Step 1: Insert into the User table
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('coachPass123', 'Alice', 'Smith', '0987654321', 'alice.smith@example.com', '1985-07-20', 'None', 'A+');
+
+-- Step 2: Insert into the Pool_Staff table (using the user_id from the User table)
+INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
+VALUES (2, 10, 'Morning Shift', '123 Coach Street');
+
+-- Step 3: Insert into the Coach table (using the user_id from the Pool_Staff table)
+INSERT INTO Coach (user_id, specialization)
+VALUES (2, 'Swimming Techniques');
+
+
