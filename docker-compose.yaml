@@ -1,5 +1,7 @@
 services:
   web:
+    build:
+      context: .
     image: databasepoolproject
     ports:
       - "5001:5000"
@@ -17,4 +19,3 @@ services:
       - "3307:3306"
     volumes:
       - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
-

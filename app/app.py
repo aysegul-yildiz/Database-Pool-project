@@ -18,23 +18,47 @@ def login():
     if request.method == 'POST':
         email = request.form.get('email')
         password = request.form.get('password')
+        user_type = request.form.get('user_type')
 
         cur = mysql.connection.cursor()
         cur.execute("SELECT user_id, first_name, email, password FROM User WHERE email = %s", (email,))
         user = cur.fetchone()
+
+        if user and user[3] == password:  # Verify password
+            user_id = user[0]
+
+            # Check user type in corresponding table
+            type_query = None
+            if user_type == "Admin":
+                type_query = "SELECT user_id FROM Admin WHERE user_id = %s"
+            elif user_type == "Swimmer":
+                type_query = "SELECT user_id FROM Swimmer WHERE user_id = %s"
+            elif user_type == "Lifeguard":
+                type_query = "SELECT user_id FROM Lifeguard WHERE user_id = %s"
+            elif user_type == "Coach":
+                type_query = "SELECT user_id FROM Coach WHERE user_id = %s"
+
+            if type_query:
+                cur.execute(type_query, (user_id,))
+                type_check = cur.fetchone()
+
+                if type_check:  # If the user_id exists in the correct table
+                    session['loggedin'] = True
+                    session['userid'] = user_id
+                    session['first_name'] = user[1]
+                    session['email'] = user[2]
+                    session['user_type'] = user_type
+                    flash(f'Logged in as {user_type} successfully!', 'success')
+                    return redirect(url_for('index'))
+
+            flash(f"Invalid user type selected for this account!", "danger")
+        else:
+            flash("Invalid email or password!", "danger")
+
         cur.close()
 
-        if user and user[3] == password:  # Assuming password is the 4th column (index 3)
-            session['loggedin'] = True
-            session['userid'] = user[0]
-            session['first_name'] = user[1]
-            session['email'] = user[2]
-            flash('Logged in successfully!', 'success')
-            return redirect(url_for('index'))
-        else:
-            flash('Invalid credentials!', 'danger')
-
     return render_template('login.html')
+
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
