@@ -62,42 +62,65 @@ def login():
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
-        first_name = request.form.get('first_name')
-        surname = request.form.get('surname')
-        phone = request.form.get('phone')
-        date_of_birth = request.form.get('date_of_birth')
-        medical_conditions = request.form.get('medical_conditions')
-        blood_type = request.form.get('blood_type')
-        email = request.form.get('email')
-        password = request.form.get('password')
+        try:
+            # Ortak Alanlar
+            first_name = request.form.get('first_name')
+            surname = request.form.get('surname')
+            phone = request.form.get('phone')
+            email = request.form.get('email')
+            password = request.form.get('password')
+            user_type = request.form.get('user_type')
 
-        if not all([first_name, surname, phone, email, password]):
-            flash("All fields are required!", "danger")
-            return render_template('register.html')
+            # Role Özel Alanlar
+            proficiency = request.form.get('proficiency') or "Beginner"
+            certification_level = request.form.get('certification_level') or "Level 1"
+            specialization = request.form.get('specialization') or "General"
 
-        # Check for email existence
-        cur = mysql.connection.cursor()
-        cur.execute("SELECT * FROM User WHERE email = %s", (email,))
-        existing_user = cur.fetchone()
+            print(f"Form Data: {first_name}, {surname}, {phone}, {email}, {password}, {user_type}")
 
-        if existing_user:
-            flash("Email is already registered!", "danger")
-        else:
-            try:
-                cur.execute("""
-                    INSERT INTO users (first_name, surname, phone, date_of_birth, 
-                                       medical_conditions, blood_type, email, password) 
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                """, (first_name, surname, phone, date_of_birth, medical_conditions, 
-                      blood_type, email, password))
-                mysql.connection.commit()
-                flash("Registration successful!", "success")
-            except Exception as e:
-                flash("An error occurred during registration. Please try again.", "danger")
-            finally:
-                cur.close()
-                return redirect(url_for('login'))
+            if not all([first_name, surname, phone, email, password, user_type]):
+                flash("Please fill in all required fields!", "danger")
+                return render_template('register.html')
+
+            cur = mysql.connection.cursor()
+
+            # Kullanıcı Ekle
+            cur.execute("""
+                INSERT INTO User (password, first_name, surname, phone, email)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (password, first_name, surname, phone, email))
+            user_id = cur.lastrowid
+
+            # Role Tabloları
+            if user_type == 'Admin':
+                cur.execute("INSERT INTO Admin (user_id, admin_password) VALUES (%s, %s)", (user_id, password))
+            elif user_type == 'Swimmer':
+                cur.execute("INSERT INTO Swimmer (user_id, proficiency) VALUES (%s, %s)", (user_id, proficiency))
+            elif user_type == 'Lifeguard':
+                cur.execute("INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) VALUES (%s, 0, 'Unassigned', 'Unknown')", (user_id,))
+                cur.execute("INSERT INTO Lifeguard (user_id, certification_level) VALUES (%s, %s)", (user_id, certification_level))
+            elif user_type == 'Coach':
+                cur.execute("INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) VALUES (%s, 0, 'Unassigned', 'Unknown')", (user_id,))
+                cur.execute("INSERT INTO Coach (user_id, specialization) VALUES (%s, %s)", (user_id, specialization))
+
+            mysql.connection.commit()
+            flash("Registration successful!", "success")
+            return redirect(url_for('login'))
+
+        except Exception as e:
+            mysql.connection.rollback()
+            import traceback
+            traceback.print_exc()
+            flash(f"Registration failed: {str(e)}", "danger")
+        finally:
+            cur.close()
+
     return render_template('register.html')
+
+
+
+
+
 
 @app.route('/book_session', methods=['GET', 'POST'])
 def book_session():

@@ -4,133 +4,88 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register</title>
-    <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Introducing hidden blocks-->
     <style>
-        .hidden{ display: none }
+        .hidden { display: none; }
     </style>
 </head>
 <body class="bg-light">
     <div class="container d-flex flex-column justify-content-center align-items-center vh-100">
-        <div class="card p-4 shadow" style="width: 100%; max-width: 500px;"> <!-- Changed from 400 px to 500px-->
+        <div class="card p-4 shadow" style="width: 100%; max-width: 500px;">
             <h1 class="h4 text-center mb-3">Register</h1>
-            {% if message is defined and message %}
-            <div class="alert alert-warning text-center">{{ message }}</div>
-            {% endif %}
             <form action="{{ url_for('register') }}" method="post">
-                
-                <!-- Personal information Step-->
-                <div id="personalInfoStep">
-                    <div class="mb-3">
-                        <label for="first_name" class="form-label">First Name</label>
-                        <input type="text" class="form-control" id="first_name" name="first_name" placeholder="Enter first name" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="surname" class="form-label">Surname</label>
-                        <input type="text" class="form-control" id="surname" name="surname" placeholder="Enter surname" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="phone" class="form-label">Phone</label>
-                        <input type="tel" class="form-control" id="phone" name="phone" placeholder="+90(xxx)xxxxxxx" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="date_of_birth" class="form-label">Date of Birth</label>
-                        <input type="date" class="form-control" id="date_of_birth" name="date_of_birth" placeholder="Select your date of birth">
-                    </div>
-                    <div class="mb-3">
-                        <label for="medical_conditions" class="form-label">Medical Conditions</label>
-                        <textarea class="form-control" id="medical_conditions" name="medical_conditions" rows="3" placeholder="List any medical conditions (optional)"></textarea>
-                    </div>
-                    <div class="mb-3">
-                        <label for="blood_type" class="form-label">Blood Type</label>
-                        <select class="form-select" id="blood_type" name="blood_type">
-                            <option value="" selected>Select blood type (optional)</option>
-                            <option value="A+">A+</option>
-                            <option value="A-">A-</option>
-                            <option value="B+">B+</option>
-                            <option value="B-">B-</option>
-                            <option value="AB+">AB+</option>
-                            <option value="AB-">AB-</option>
-                            <option value="O+">O+</option>
-                            <option value="O-">O-</option>
-                        </select>
-                    </div>
-                    <button type="button" class="btn btn-primary w-100"  id="toLoginInfo">Next</button>
-                </div>
-
-            <!-- Login Information Step-->
-            <div id= "loginInfoStep" class = "hidden" >
                 <div class="mb-3">
-                    <label for="username" class="form-label">Username</label>
-                    <input type="text" class="form-control" id="username" name="username" placeholder="Enter username" required>
+                    <label for="first_name" class="form-label">First Name</label>
+                    <input type="text" class="form-control" id="first_name" name="first_name" required>
+                </div>
+                <div class="mb-3">
+                    <label for="surname" class="form-label">Surname</label>
+                    <input type="text" class="form-control" id="surname" name="surname" required>
+                </div>
+                <div class="mb-3">
+                    <label for="phone" class="form-label">Phone</label>
+                    <input type="tel" class="form-control" id="phone" name="phone" required>
                 </div>
                 <div class="mb-3">
                     <label for="email" class="form-label">Email</label>
-                    <input type="email" class="form-control" id="email" name="email" placeholder="Enter email" required>
+                    <input type="email" class="form-control" id="email" name="email" required>
                 </div>
                 <div class="mb-3">
                     <label for="password" class="form-label">Password</label>
-                    <input type="password" class="form-control" id="password" name="password" placeholder="Enter password" required>
+                    <input type="password" class="form-control" id="password" name="password" required>
+                </div>
+                <div class="mb-3">
+                    <label for="user_type" class="form-label">User Type</label>
+                    <select class="form-select" id="user_type" name="user_type" required>
+                        <option value="">Select User Type</option>
+                        <option value="Admin">Admin</option>
+                        <option value="Swimmer">Swimmer</option>
+                        <option value="Lifeguard">Lifeguard</option>
+                        <option value="Coach">Coach</option>
+                    </select>
                 </div>
 
-                <button type="button" class="btn btn-secondary w-100 mb-2" id="toPersonalInfo">Back</button>
-                <button type="submit" class="btn btn-primary w-100">Register</button>
-            
-            </div>
+                <!-- Swimmer Specific Fields -->
+                <div id="swimmerFields" class="hidden">
+                    <div class="mb-3">
+                        <label for="proficiency" class="form-label">Proficiency</label>
+                        <input type="text" class="form-control" id="proficiency" name="proficiency">
+                    </div>
+                </div>
 
-        </form>
-            <div class="text-center mt-3">
-                <small>Already have an account?</small>
-                <form action="{{ url_for('login') }}" method="get" class="d-inline">
-                    <button class="btn btn-link p-0">Login</button>
-                </form>
-            </div>
+                <!-- Lifeguard Specific Fields -->
+                <div id="lifeguardFields" class="hidden">
+                    <div class="mb-3">
+                        <label for="certification_level" class="form-label">Certification Level</label>
+                        <input type="text" class="form-control" id="certification_level" name="certification_level">
+                    </div>
+                </div>
+
+                <!-- Coach Specific Fields -->
+                <div id="coachFields" class="hidden">
+                    <div class="mb-3">
+                        <label for="specialization" class="form-label">Specialization</label>
+                        <input type="text" class="form-control" id="specialization" name="specialization">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Register</button>
+            </form>
         </div>
     </div>
 
-    <!-- Bootstrap JavaScript -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        const personalInfoStep = document.getElementById('personalInfoStep');
-        const loginInfoStep = document.getElementById('loginInfoStep');
-        const toLoginInfoButton = document.getElementById('toLoginInfo');
-        const toPersonalInfoButton = document.getElementById('toPersonalInfo');
+        const userTypeSelect = document.getElementById('user_type');
+        const swimmerFields = document.getElementById('swimmerFields');
+        const lifeguardFields = document.getElementById('lifeguardFields');
+        const coachFields = document.getElementById('coachFields');
 
-        // Show Login Information Section
-        toLoginInfoButton.addEventListener('click', () => {
-            personalInfoStep.classList.add('hidden');
-            loginInfoStep.classList.remove('hidden');
+        userTypeSelect.addEventListener('change', () => {
+            const userType = userTypeSelect.value;
+            swimmerFields.classList.toggle('hidden', userType !== 'Swimmer');
+            lifeguardFields.classList.toggle('hidden', userType !== 'Lifeguard');
+            coachFields.classList.toggle('hidden', userType !== 'Coach');
         });
-
-        // Go Back to Personal Information Section
-        toPersonalInfoButton.addEventListener('click', () => {
-            loginInfoStep.classList.add('hidden');
-            personalInfoStep.classList.remove('hidden');
-        });
-
-        //Enforce phone number format
-        const phoneInput = document.getElementById('phone');
-
-        phoneInput.addEventListener('input', () => {
-            let value = phoneInput.value.replace(/\D/g, ''); // Remove all non-numeric characters
-            if (value.startsWith('90')) {
-                value = '+' + value; // Add the "+" sign if the user types 90 at the start
-            } else if (!value.startsWith('+90')) {
-                value = '+90' + value; // Ensure the number starts with "+90"
-            }
-
-            // Apply the format +90(xxx)xxx xx xx
-            value = value
-                .replace(/^(\+90)(\d{3})(\d{3})(\d{2})(\d{2})$/, '$1($2)$3 $4 $5') // Full format
-                .replace(/^(\+90)(\d{3})(\d{3})/, '$1($2)$3')                     // first 3 digits
-                .replace(/^(\+90)(\d{3})/, '$1($2')                              // first group
-                .replace(/^(\+90)$/, '$1');                                     // "+90" alone
-
-            phoneInput.value = value; // Update the input
-        });
-
     </script>
-
 </body>
 </html>
