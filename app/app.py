@@ -49,15 +49,25 @@ def login():
                     session['email'] = user[2]
                     session['user_type'] = user_type
                     flash(f'Logged in as {user_type} successfully!', 'success')
-                    return redirect(url_for('index'))
 
-            flash(f"Invalid user type selected for this account!", "danger")
+                    # Redirect to respective dashboard
+                    if user_type == "Admin":
+                        return redirect(url_for('admin_dashboard'))
+                    elif user_type == "Swimmer":
+                        return redirect(url_for('swimmer_dashboard'))
+                    elif user_type == "Coach":
+                        return redirect(url_for('coach_dashboard'))
+                    elif user_type == "Lifeguard":
+                        return redirect(url_for('lifeguard_dashboard'))
+
+            flash("Invalid user type selected for this account!", "danger")
         else:
             flash("Invalid email or password!", "danger")
 
         cur.close()
 
     return render_template('login.html')
+
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -198,6 +208,45 @@ def create_class():
         return redirect(url_for('index'))
 
     return render_template('create_class.html')
+
+@app.route('/admin_dashboard')
+def admin_dashboard():
+    if 'loggedin' not in session or session.get('user_type') != 'Admin':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+    return render_template('admin_dashboard.html')
+
+
+@app.route('/swimmer_dashboard')
+def swimmer_dashboard():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+    return render_template('swimmer_dashboard.html')
+
+
+@app.route('/coach_dashboard')
+def coach_dashboard():
+    if 'loggedin' not in session or session.get('user_type') != 'Coach':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+    return render_template('coach_dashboard.html')
+
+
+@app.route('/lifeguard_dashboard')
+def lifeguard_dashboard():
+    if 'loggedin' not in session or session.get('user_type') != 'Lifeguard':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+    return render_template('lifeguard_dashboard.html')
+
+@app.route('/logout')
+def logout():
+    session.clear()
+    flash("You have been logged out.", "success")
+    return redirect(url_for('login'))
+
+
 
 
 if __name__ == '__main__':
