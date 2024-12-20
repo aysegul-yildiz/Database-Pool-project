@@ -209,12 +209,124 @@ def create_class():
 
     return render_template('create_class.html')
 
-@app.route('/admin_dashboard')
+#----------------------ADMIN DASHBOARD-----------------
+@app.route('/admin')
 def admin_dashboard():
     if 'loggedin' not in session or session.get('user_type') != 'Admin':
-        flash("Unauthorized access!", "danger")
+        flash("You must be logged in as Admin to access this page.", "danger")
         return redirect(url_for('login'))
     return render_template('admin_dashboard.html')
+
+ # ---------------------ADMIN CREATE REPORT----------------
+@app.route('/admin/create_report', methods=['GET', 'POST'])
+def create_report():
+    if 'loggedin' not in session or session.get('user_type') != 'Admin':
+        flash("You must be logged in as Admin to access this page.", "danger")
+        return redirect(url_for('login'))
+
+    if request.method == 'POST':
+        cur = mysql.connection.cursor()
+        
+        # 1. Calculate rush_hours
+        cur.execute("""
+            SELECT HOUR(start_time) AS hour_of_day, COUNT(*) AS session_count
+            FROM Session
+            GROUP BY HOUR(start_time)
+            ORDER BY session_count DESC
+            LIMIT 1
+        """)
+        rush = cur.fetchone()
+        rush_hours = rush[0] if rush else None
+
+        # 2. maxhour_instructor
+        cur.execute("""
+            SELECT E.coach_id, SUM(TIMESTAMPDIFF(HOUR, S.start_time, S.end_time)) AS total_hours
+            FROM Educational_Session E
+            JOIN Session S ON E.session_id = S.session_id
+            GROUP BY E.coach_id
+            ORDER BY total_hours DESC
+            LIMIT 1
+        """)
+        max_inst = cur.fetchone()
+        maxhour_instructor = max_inst[0] if max_inst else None
+
+        # 3. minhour_instructor
+        cur.execute("""
+            SELECT E.coach_id, SUM(TIMESTAMPDIFF(HOUR, S.start_time, S.end_time)) AS total_hours
+            FROM Educational_Session E
+            JOIN Session S ON E.session_id = S.session_id
+            GROUP BY E.coach_id
+            ORDER BY total_hours ASC
+            LIMIT 1
+        """)
+        min_inst = cur.fetchone()
+        minhour_instructor = min_inst[0] if min_inst else None
+
+        # 4. maxhour_swimmer
+        cur.execute("""
+            SELECT B.user_id, SUM(TIMESTAMPDIFF(HOUR, S.start_time, S.end_time)) AS total_hours
+            FROM Booked_Session B
+            JOIN Session S ON B.session_id = S.session_id
+            GROUP BY B.user_id
+            ORDER BY total_hours DESC
+            LIMIT 1
+        """)
+        max_swim = cur.fetchone()
+        maxhour_swimmer = max_swim[0] if max_swim else None
+
+        # 5. new_members (optional)
+        cur.execute("""
+            SELECT COUNT(*) FROM Member
+            WHERE start_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+        """)
+        new_members = cur.fetchone()[0]
+
+        # Insert into report table
+        admin_id = session['userid']
+        # Suppose 'name' is provided by admin from a form, or we just name it automatically
+        report_name = request.form.get('report_name') or "Monthly Report"
+
+        cur.execute("""
+            INSERT INTO Report (admin_id, name, maxhour_instructor, minhour_instructor)
+            VALUES (%s, %s, %s, %s)
+        """, (admin_id, report_name, maxhour_instructor, minhour_instructor))
+        
+        report_id = cur.lastrowid
+
+        # If rush_hours, maxhour_swimmer, and new_members also need to be stored,
+        # ensure the Report table has those columns. If not, you may need to add them.
+        # For example:
+        # ALTER TABLE Report ADD COLUMN rush_hours INT;
+        # ALTER TABLE Report ADD COLUMN maxhour_swimmer INT;
+        # ALTER TABLE Report ADD COLUMN new_members INT;
+        # Then:
+        cur.execute("""
+            UPDATE Report
+            SET rush_hours = %s, maxhour_swimmer = %s, new_members = %s
+            WHERE report_id = %s
+        """, (rush_hours, maxhour_swimmer, new_members, report_id))
+
+        mysql.connection.commit()
+        cur.close()
+
+        flash("Report created successfully!", "success")
+        return redirect(url_for('list_reports'))
+
+    return render_template('create_report.html')
+
+ # ---------------------ADMIN LIST REPORT----------------
+@app.route('/admin/reports')
+def list_reports():
+    if 'loggedin' not in session or session.get('user_type') != 'Admin':
+        flash("You must be logged in as Admin to access this page.", "danger")
+        return redirect(url_for('login'))
+
+    cur = mysql.connection.cursor()
+    cur.execute("SELECT report_id, name, rush_hours, maxhour_instructor, minhour_instructor, maxhour_swimmer, new_members FROM Report")
+    reports = cur.fetchall()
+    cur.close()
+
+    return render_template('list_reports.html', reports=reports)
 
 
 @app.route('/swimmer_dashboard')

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head><title>All Reports</title></head>
+<body>
+    <h1>All Reports</h1>
+    <table border="1">
+        <tr>
+            <th>Report ID</th>
+            <th>Name</th>
+            <th>Rush Hours</th>
+            <th>Max Hour Instructor</th>
+            <th>Min Hour Instructor</th>
+            <th>Max Hour Swimmer</th>
+            <th>New Members (30 days)</th>
+        </tr>
+        {% for r in reports %}
+        <tr>
+            <td>{{ r[0] }}</td>
+            <td>{{ r[1] }}</td>
+            <td>{{ r[2] }}</td>
+            <td>{{ r[3] }}</td>
+            <td>{{ r[4] }}</td>
+            <td>{{ r[5] }}</td>
+            <td>{{ r[6] }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>
