@@ -129,6 +129,12 @@ def register():
 
 
 
+@app.route('/nonmember_dashboard')
+def nonmember_dashboard():
+    # Simulate a Non-Member Visit
+    session['loggedin'] = False
+    flash("Welcome! You are continuing as a non-registered user.", "info")
+    return render_template('nonmember_dashboard.html')
 
 
 

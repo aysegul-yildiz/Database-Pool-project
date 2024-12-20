@@ -40,7 +40,12 @@
           </div>
           <div class="mb-3">
             <label for="user_type" class="form-label">User Type</label>
-            <select class="form-select" id="user_type" name="user_type" required>
+            <select
+              class="form-select"
+              id="user_type"
+              name="user_type"
+              required
+            >
               <option value="">Select user type</option>
               <option value="Admin">Admin</option>
               <option value="Swimmer">Swimmer</option>
@@ -52,7 +57,16 @@
         </form>
         <div class="text-center mt-3">
           <small>Don't have an account?</small>
-          <a href="{{ url_for('register') }}" class="btn btn-link p-0">Register</a>
+          <a href="{{ url_for('register') }}" class="btn btn-link p-0"
+            >Register</a
+          >
+        </div>
+        <div class="text-center mt-3">
+          <a
+            href="{{ url_for('nonmember_dashboard') }}"
+            class="btn btn-link p-0"
+            >Continue without registering</a
+          >
         </div>
       </div>
     </div>
