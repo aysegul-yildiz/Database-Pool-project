@@ -4,10 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Swimmer Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <h1>Welcome, {{ session['first_name'] }}</h1>
-    <p>This is the Swimmer Dashboard.</p>
-    <a href="{{ url_for('logout') }}">Logout</a>
+    <header>
+        <h1>Welcome to the Swimmer Dashboard</h1>
+        <nav>
+            <a href="/group_educational_sessions">Book Group Educational Sessions</a>
+            <a href="/private_educational_sessions">Book Private Educational Sessions</a>
+            <a href="/logout" style="float: right;">Logout</a>
+        </nav>
+    </header>
+    <main>
+        <p>Select an option from above to book sessions or log out.</p>
+    </main>
 </body>
 </html>

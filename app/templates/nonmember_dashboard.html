@@ -1,36 +1,51 @@
-<h2>Group Educational Sessions</h2>
-<table>
-  <thead>
-    <tr>
-      <th>Session ID</th>
-      <th>Category Level</th>
-      <th>Start Time</th>
-      <th>End Time</th>
-      <th>Coach Name</th>
-      <th>Actions</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for session in Group_session %}
-    <tr>
-      <td>{{ session.session_id }}</td>
-      <td>{{ session.category_level }}</td>
-      <td>{{ session.start_time }}</td>
-      <td>{{ session.end_time }}</td>
-      <td>{{ session.coach_name }}</td>
-      <td>
-        <form method="POST" action="{{ url_for('nonmember_dashboard') }}">
-          <input
-            type="hidden"
-            name="session_id"
-            value="{{ session.session_id }}"
-          />
-          <input type="hidden" name="nonmember_id" value="0" />
-          <!-- Replace with actual non-member ID -->
-          <button type="submit">Book</button>
-        </form>
-      </td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nonmember Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Welcome to the Nonmember Dashboard</h1>
+      <a href="/register">Register to Book Private or Practice Sessions</a>
+    </header>
+    <main>
+      <h2>Book Group Educational Sessions</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Session ID</th>
+            <th>Category Level</th>
+            <th>Start Time</th>
+            <th>End Time</th>
+            <th>Coach Name</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for session in group_sessions %}
+          <tr>
+            <td>{{ session[0] }}</td>
+            <td>{{ session[1] }}</td>
+            <td>{{ session[2] }}</td>
+            <td>{{ session[3] }}</td>
+            <td>{{ session[4] }}</td>
+            <td>
+              <form method="post" action="/nonmember_dashboard">
+                <input
+                  type="hidden"
+                  name="session_id"
+                  value="{{ session[0] }}"
+                />
+                <button type="submit">Book</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

@@ -126,22 +126,14 @@ def register():
             cur.close()
 
     return render_template('register.html')
-
-
 @app.route('/nonmember_dashboard', methods=['GET', 'POST'])
 def nonmember_dashboard():
-    # Simulate a Non-Member Visit
-    session['loggedin'] = False
-    session['user_type'] = 'NonMember'
-
     if request.method == 'POST':
-        # Booking logic for non-members
         session_id = request.form.get('session_id')
-        nonmember_id = request.form.get('nonmember_id')  # Assume a placeholder for demo
+        nonmember_id = 0  # Replace this with a valid nonmember tracking mechanism
         booking_date = datetime.today().date()
 
         cur = mysql.connection.cursor()
-        # Check for existing booking
         cur.execute("""
             SELECT * FROM Booking_NonMember 
             WHERE nonmember_id = %s AND session_id = %s
@@ -151,7 +143,6 @@ def nonmember_dashboard():
         if existing_booking:
             flash("You have already booked this session!", "danger")
         else:
-            # Book the session
             cur.execute("""
                 INSERT INTO Booking_NonMember (session_id, nonmember_id, booking_date) 
                 VALUES (%s, %s, %s)
@@ -161,20 +152,22 @@ def nonmember_dashboard():
         cur.close()
         return redirect(url_for('nonmember_dashboard'))
 
-    # Fetch available group educational sessions
     cur = mysql.connection.cursor()
     cur.execute("""
-        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name 
+        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
+               COALESCE(p.pool_type, '') AS pool_type, COALESCE(l.lane_id, '') AS lane_id
         FROM Group_Session gs
         JOIN Educational_Session es ON gs.session_id = es.session_id
         JOIN Session s ON es.session_id = s.session_id
         JOIN Coach c ON es.coach_id = c.user_id
         JOIN User u ON c.user_id = u.user_id
+        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        LEFT JOIN Pool p ON l.pool_id = p.pool_id;
     """)
     group_sessions = cur.fetchall()
     cur.close()
 
-    return render_template('nonmember_dashboard.html', Group_session=group_sessions)
+    return render_template('nonmember_dashboard.html', group_sessions=group_sessions)
 
 
 
@@ -381,6 +374,101 @@ def swimmer_dashboard():
         flash("Unauthorized access!", "danger")
         return redirect(url_for('login'))
     return render_template('swimmer_dashboard.html')
+@app.route('/group_educational_sessions', methods=['GET', 'POST'])
+def group_educational_sessions():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    if request.method == 'POST':
+        session_id = request.form.get('session_id')
+        swimmer_id = session['userid']
+        booking_date = datetime.today().date()
+
+        cur = mysql.connection.cursor()
+        cur.execute("""
+            SELECT * FROM Booking_Member 
+            WHERE member_id = %s AND session_id = %s
+        """, (swimmer_id, session_id))
+        existing_booking = cur.fetchone()
+
+        if existing_booking:
+            flash("You have already booked this session!", "danger")
+        else:
+            cur.execute("""
+                INSERT INTO Booking_Member (session_id, member_id, booking_date) 
+                VALUES (%s, %s, %s)
+            """, (session_id, swimmer_id, booking_date))
+            mysql.connection.commit()
+            flash("Session booked successfully!", "success")
+        cur.close()
+        return redirect(url_for('group_educational_sessions'))
+
+    cur = mysql.connection.cursor()
+    cur.execute("""
+        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
+               COALESCE(p.pool_type, '') AS pool_type, COALESCE(l.lane_id, '') AS lane_id
+        FROM Group_Session gs
+        JOIN Educational_Session es ON gs.session_id = es.session_id
+        JOIN Session s ON es.session_id = s.session_id
+        JOIN Coach c ON es.coach_id = c.user_id
+        JOIN User u ON c.user_id = u.user_id
+        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        LEFT JOIN Pool p ON l.pool_id = p.pool_id;
+    """)
+    group_sessions = cur.fetchall()
+    cur.close()
+
+    return render_template('group_educational_session.html', group_sessions=group_sessions)
+
+
+@app.route('/private_educational_sessions', methods=['GET', 'POST'])
+def private_educational_sessions():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    if request.method == 'POST':
+        session_id = request.form.get('session_id')
+        swimmer_id = session['userid']
+        booking_date = datetime.today().date()
+
+        cur = mysql.connection.cursor()
+        cur.execute("""
+            SELECT * FROM Booking_Member 
+            WHERE member_id = %s AND session_id = %s
+        """, (swimmer_id, session_id))
+        existing_booking = cur.fetchone()
+
+        if existing_booking:
+            flash("You have already booked this session!", "danger")
+        else:
+            cur.execute("""
+                INSERT INTO Booking_Member (session_id, member_id, booking_date) 
+                VALUES (%s, %s, %s)
+            """, (session_id, swimmer_id, booking_date))
+            mysql.connection.commit()
+            flash("Session booked successfully!", "success")
+        cur.close()
+        return redirect(url_for('private_educational_sessions'))
+
+    cur = mysql.connection.cursor()
+    cur.execute("""
+        SELECT ps.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
+               p.pool_type, l.lane_id
+        FROM Private_Session ps
+        JOIN Educational_Session es ON ps.session_id = es.session_id
+        JOIN Session s ON es.session_id = s.session_id
+        JOIN Coach c ON es.coach_id = c.user_id
+        JOIN User u ON c.user_id = u.user_id
+        JOIN Lane l ON ps.lane_id = l.lane_id AND ps.pool_id = l.pool_id
+        JOIN Pool p ON l.pool_id = p.pool_id
+    """)
+    private_sessions = cur.fetchall()
+    cur.close()
+
+    return render_template('private_educational_session.html', Private_session=private_sessions)
+
 
 
 @app.route('/coach_dashboard')

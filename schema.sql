@@ -216,3 +216,30 @@ INSERT INTO Coach (user_id, specialization)
 VALUES (2, 'Swimming Techniques');
 
 
+-- Insert into the Session table
+INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id)
+VALUES 
+('08:00:00', '09:00:00', NULL, 1, 1),
+('10:00:00', '11:00:00', NULL, 1, 1),
+('14:00:00', '15:00:00', NULL, 1, 1);
+
+-- Insert into the Educational_Session table
+INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
+VALUES 
+(1, 2, 'Beginner', 'Basic Swimming Techniques'),
+(2, 2, 'Intermediate', 'Endurance and Technique'),
+(3, 2, 'Advanced', 'Speed and Agility Training');
+
+-- Insert into the Group_Session table
+INSERT INTO Group_Session (session_id, capacity)
+VALUES 
+(1, 10),
+(2, 8),
+(3, 12);
+
+-- Insert into the Group_Session_Lane table
+INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id)
+VALUES 
+(1, 1, 1),
+(2, 1, 1),
+(3, 1, 1);
