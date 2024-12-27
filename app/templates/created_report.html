@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head><title>Report Created</title></head>
+<body>
+    <h1>Report Created Successfully</h1>
+    <table border="1">
+        <tr>
+            <th>Report ID</th>
+            <th>Name</th>
+            <th>Rush Hours</th>
+            <th>Max Hour Instructor</th>
+            <th>Min Hour Instructor</th>
+            <th>Max Hour Swimmer</th>
+            <th>New Members (30 days)</th>
+        </tr>
+        <tr>
+            <td>{{ report[0] }}</td>
+            <td>{{ report[1] }}</td>
+            <td>{{ report[2] }}</td>
+            <td>{{ report[3] }}</td>
+            <td>{{ report[4] }}</td>
+            <td>{{ report[5] }}</td>
+            <td>{{ report[6] }}</td>
+        </tr>
+    </table>
+    <a href="{{ url_for('create_report') }}">Create Another Report</a>
+    <a href="{{ url_for('admin_dashboard') }}">Go to Dashboard</a>
+</body>
+</html>

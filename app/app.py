@@ -334,36 +334,32 @@ def create_report():
 
         # Insert into report table
         admin_id = session['userid']
-        # Suppose 'name' is provided by admin from a form, or we just name it automatically
         report_name = request.form.get('report_name') or "Monthly Report"
 
         cur.execute("""
-            INSERT INTO Report (admin_id, name, maxhour_instructor, minhour_instructor)
-            VALUES (%s, %s, %s, %s)
-        """, (admin_id, report_name, maxhour_instructor, minhour_instructor))
+            INSERT INTO Report (admin_id, name, maxhour_instructor, minhour_instructor, rush_hours, maxhour_swimmer, new_members)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (admin_id, report_name, maxhour_instructor, minhour_instructor, rush_hours, maxhour_swimmer, new_members))
         
-        report_id = cur.lastrowid
-
-        # If rush_hours, maxhour_swimmer, and new_members also need to be stored,
-        # ensure the Report table has those columns. If not, you may need to add them.
-        # For example:
-        # ALTER TABLE Report ADD COLUMN rush_hours INT;
-        # ALTER TABLE Report ADD COLUMN maxhour_swimmer INT;
-        # ALTER TABLE Report ADD COLUMN new_members INT;
-        # Then:
-        cur.execute("""
-            UPDATE Report
-            SET rush_hours = %s, maxhour_swimmer = %s, new_members = %s
-            WHERE report_id = %s
-        """, (rush_hours, maxhour_swimmer, new_members, report_id))
+        report_id = cur.lastrowid  # Get the ID of the newly created report
 
         mysql.connection.commit()
+
+        # Fetch the newly created report
+        cur.execute("""
+            SELECT report_id, name, rush_hours, maxhour_instructor, minhour_instructor, maxhour_swimmer, new_members
+            FROM Report
+            WHERE report_id = %s
+        """, (report_id,))
+        created_report = cur.fetchone()
+
         cur.close()
 
-        flash("Report created successfully!", "success")
-        return redirect(url_for('list_report'))
+        # Render the report creation confirmation page with the created report
+        return render_template('created_report.html', report=created_report)
 
     return render_template('create_report.html')
+
 
  # ---------------------ADMIN LIST REPORT----------------
 @app.route('/admin/reports')
