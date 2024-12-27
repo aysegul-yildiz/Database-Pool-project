@@ -98,8 +98,7 @@ CREATE TABLE Educational_Session (
     category_level VARCHAR(50),
     focus_area VARCHAR(255),
     FOREIGN KEY (session_id) REFERENCES Session(session_id),
-    FOREIGN KEY (coach_id) REFERENCES Coach(user_id),
-    FOREIGN KEY (nonmember_id) REFERENCES NonMember(user_id)
+    FOREIGN KEY (coach_id) REFERENCES Coach(user_id)
 );
 CREATE TABLE Group_Session (
     session_id INT PRIMARY KEY,
@@ -203,13 +202,6 @@ VALUES ('Olympic', 2.00, 50.00, 25.00, 100);
 INSERT INTO Lane (lane_id, pool_id)
 VALUES (1, 1);
 
--- Insert into the Session table
-INSERT INTO Session (session_id, start_time, end_time, medical_restriction, lane_id, pool_id)
-VALUES (101, '10:00:00', '12:00:00', 'None', 1, 1);
-
--- Now insert into the Book table
-INSERT INTO Book (member_id, session_id, booking_date)
-VALUES (1, 101, '2024-12-10');
 
 -- Step 1: Insert into the User table
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)

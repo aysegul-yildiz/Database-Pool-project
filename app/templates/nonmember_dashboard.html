@@ -1,18 +1,36 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Non-Member Dashboard</title>
-</head>
-<body>
-    <h1>Welcome to the Pool Management App!</h1>
-    <p>You are currently exploring as a non-registered user.</p>
-
-    <ul>
-        <li>View group educational classes</li>
-        <li>View coaches and sessions</li>
-        <li><a href="{{ url_for('register') }}">Register to Book Private Sessions</a></li>
-    </ul>
-</body>
-</html>
+<h2>Group Educational Sessions</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Session ID</th>
+      <th>Category Level</th>
+      <th>Start Time</th>
+      <th>End Time</th>
+      <th>Coach Name</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for session in Group_session %}
+    <tr>
+      <td>{{ session.session_id }}</td>
+      <td>{{ session.category_level }}</td>
+      <td>{{ session.start_time }}</td>
+      <td>{{ session.end_time }}</td>
+      <td>{{ session.coach_name }}</td>
+      <td>
+        <form method="POST" action="{{ url_for('nonmember_dashboard') }}">
+          <input
+            type="hidden"
+            name="session_id"
+            value="{{ session.session_id }}"
+          />
+          <input type="hidden" name="nonmember_id" value="0" />
+          <!-- Replace with actual non-member ID -->
+          <button type="submit">Book</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>

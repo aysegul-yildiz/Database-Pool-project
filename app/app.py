@@ -128,13 +128,53 @@ def register():
     return render_template('register.html')
 
 
-
-@app.route('/nonmember_dashboard')
+@app.route('/nonmember_dashboard', methods=['GET', 'POST'])
 def nonmember_dashboard():
     # Simulate a Non-Member Visit
     session['loggedin'] = False
-    flash("Welcome! You are continuing as a non-registered user.", "info")
-    return render_template('nonmember_dashboard.html')
+    session['user_type'] = 'NonMember'
+
+    if request.method == 'POST':
+        # Booking logic for non-members
+        session_id = request.form.get('session_id')
+        nonmember_id = request.form.get('nonmember_id')  # Assume a placeholder for demo
+        booking_date = datetime.today().date()
+
+        cur = mysql.connection.cursor()
+        # Check for existing booking
+        cur.execute("""
+            SELECT * FROM Booking_NonMember 
+            WHERE nonmember_id = %s AND session_id = %s
+        """, (nonmember_id, session_id))
+        existing_booking = cur.fetchone()
+
+        if existing_booking:
+            flash("You have already booked this session!", "danger")
+        else:
+            # Book the session
+            cur.execute("""
+                INSERT INTO Booking_NonMember (session_id, nonmember_id, booking_date) 
+                VALUES (%s, %s, %s)
+            """, (session_id, nonmember_id, booking_date))
+            mysql.connection.commit()
+            flash("Session booked successfully!", "success")
+        cur.close()
+        return redirect(url_for('nonmember_dashboard'))
+
+    # Fetch available group educational sessions
+    cur = mysql.connection.cursor()
+    cur.execute("""
+        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name 
+        FROM Group_Session gs
+        JOIN Educational_Session es ON gs.session_id = es.session_id
+        JOIN Session s ON es.session_id = s.session_id
+        JOIN Coach c ON es.coach_id = c.user_id
+        JOIN User u ON c.user_id = u.user_id
+    """)
+    group_sessions = cur.fetchall()
+    cur.close()
+
+    return render_template('nonmember_dashboard.html', Group_session=group_sessions)
 
 
 
