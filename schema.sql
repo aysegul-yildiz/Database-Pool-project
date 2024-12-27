@@ -152,6 +152,9 @@ CREATE TABLE Report (
     name VARCHAR(100),
     maxhour_instructor INT,
     minhour_instructor INT,
+    rush_hours INT,             -- New column
+    maxhour_swimmer INT,        -- New column
+    new_members INT,            -- New column
     FOREIGN KEY (admin_id) REFERENCES Admin(user_id)
 );
 
@@ -215,4 +218,12 @@ VALUES (2, 10, 'Morning Shift', '123 Coach Street');
 INSERT INTO Coach (user_id, specialization)
 VALUES (2, 'Swimming Techniques');
 
+
+-- Insert into the User table for Admin
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('adminPass123', 'Admin', 'User', '1234567890', 'admin@example.com', NULL, NULL, NULL);
+
+-- Insert into the Admin table
+INSERT INTO Admin (user_id, admin_password)
+VALUES (LAST_INSERT_ID(), 'adminPass123');
 
