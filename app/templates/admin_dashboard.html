@@ -9,7 +9,7 @@
     <h1>Welcome, {{ session['first_name'] }}</h1>
     <p>This is the Admin Dashboard.</p>
     <a href="{{ url_for('create_report') }}">Create Report</a><br>
-    <a href="{{ url_for('list_reports') }}">View All Reports</a>
+    <a href="{{ url_for('list_report') }}">View All Reports</a>
     <a href="{{ url_for('logout') }}">Logout</a>
 </body>
 </html>

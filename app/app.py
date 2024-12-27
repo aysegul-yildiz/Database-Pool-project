@@ -71,9 +71,10 @@ def login():
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
+    cur = None  # Initialize `cur` to ensure it is always defined
     if request.method == 'POST':
         try:
-            # Ortak Alanlar
+            # Common Fields
             first_name = request.form.get('first_name')
             surname = request.form.get('surname')
             phone = request.form.get('phone')
@@ -81,12 +82,10 @@ def register():
             password = request.form.get('password')
             user_type = request.form.get('user_type')
 
-            # Role Özel Alanlar
+            # Role-Specific Fields
             proficiency = request.form.get('proficiency') or "Beginner"
             certification_level = request.form.get('certification_level') or "Level 1"
             specialization = request.form.get('specialization') or "General"
-
-            print(f"Form Data: {first_name}, {surname}, {phone}, {email}, {password}, {user_type}")
 
             if not all([first_name, surname, phone, email, password, user_type]):
                 flash("Please fill in all required fields!", "danger")
@@ -94,23 +93,29 @@ def register():
 
             cur = mysql.connection.cursor()
 
-            # Kullanıcı Ekle
+            # Insert into User table
             cur.execute("""
                 INSERT INTO User (password, first_name, surname, phone, email)
                 VALUES (%s, %s, %s, %s, %s)
             """, (password, first_name, surname, phone, email))
             user_id = cur.lastrowid
 
-            # Role Tabloları
+            # Insert into Role-Specific Tables
             if user_type == 'Admin':
                 cur.execute("INSERT INTO Admin (user_id, admin_password) VALUES (%s, %s)", (user_id, password))
             elif user_type == 'Swimmer':
                 cur.execute("INSERT INTO Swimmer (user_id, proficiency) VALUES (%s, %s)", (user_id, proficiency))
             elif user_type == 'Lifeguard':
-                cur.execute("INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) VALUES (%s, 0, 'Unassigned', 'Unknown')", (user_id,))
+                cur.execute("""
+                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) 
+                    VALUES (%s, 0, 'Unassigned', 'Unknown')
+                """, (user_id,))
                 cur.execute("INSERT INTO Lifeguard (user_id, certification_level) VALUES (%s, %s)", (user_id, certification_level))
             elif user_type == 'Coach':
-                cur.execute("INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) VALUES (%s, 0, 'Unassigned', 'Unknown')", (user_id,))
+                cur.execute("""
+                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) 
+                    VALUES (%s, 0, 'Unassigned', 'Unknown')
+                """, (user_id,))
                 cur.execute("INSERT INTO Coach (user_id, specialization) VALUES (%s, %s)", (user_id, specialization))
 
             mysql.connection.commit()
@@ -118,12 +123,12 @@ def register():
             return redirect(url_for('login'))
 
         except Exception as e:
-            mysql.connection.rollback()
-            import traceback
-            traceback.print_exc()
+            if cur:
+                mysql.connection.rollback()
             flash(f"Registration failed: {str(e)}", "danger")
         finally:
-            cur.close()
+            if cur:
+                cur.close()
 
     return render_template('register.html')
 @app.route('/nonmember_dashboard', methods=['GET', 'POST'])
@@ -322,40 +327,36 @@ def create_report():
 
         # Insert into report table
         admin_id = session['userid']
-        # Suppose 'name' is provided by admin from a form, or we just name it automatically
         report_name = request.form.get('report_name') or "Monthly Report"
 
         cur.execute("""
-            INSERT INTO Report (admin_id, name, maxhour_instructor, minhour_instructor)
-            VALUES (%s, %s, %s, %s)
-        """, (admin_id, report_name, maxhour_instructor, minhour_instructor))
+            INSERT INTO Report (admin_id, name, maxhour_instructor, minhour_instructor, rush_hours, maxhour_swimmer, new_members)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (admin_id, report_name, maxhour_instructor, minhour_instructor, rush_hours, maxhour_swimmer, new_members))
         
-        report_id = cur.lastrowid
-
-        # If rush_hours, maxhour_swimmer, and new_members also need to be stored,
-        # ensure the Report table has those columns. If not, you may need to add them.
-        # For example:
-        # ALTER TABLE Report ADD COLUMN rush_hours INT;
-        # ALTER TABLE Report ADD COLUMN maxhour_swimmer INT;
-        # ALTER TABLE Report ADD COLUMN new_members INT;
-        # Then:
-        cur.execute("""
-            UPDATE Report
-            SET rush_hours = %s, maxhour_swimmer = %s, new_members = %s
-            WHERE report_id = %s
-        """, (rush_hours, maxhour_swimmer, new_members, report_id))
+        report_id = cur.lastrowid  # Get the ID of the newly created report
 
         mysql.connection.commit()
+
+        # Fetch the newly created report
+        cur.execute("""
+            SELECT report_id, name, rush_hours, maxhour_instructor, minhour_instructor, maxhour_swimmer, new_members
+            FROM Report
+            WHERE report_id = %s
+        """, (report_id,))
+        created_report = cur.fetchone()
+
         cur.close()
 
-        flash("Report created successfully!", "success")
-        return redirect(url_for('list_reports'))
+        # Render the report creation confirmation page with the created report
+        return render_template('created_report.html', report=created_report)
 
     return render_template('create_report.html')
 
+
  # ---------------------ADMIN LIST REPORT----------------
 @app.route('/admin/reports')
-def list_reports():
+def list_report():
     if 'loggedin' not in session or session.get('user_type') != 'Admin':
         flash("You must be logged in as Admin to access this page.", "danger")
         return redirect(url_for('login'))
@@ -365,7 +366,7 @@ def list_reports():
     reports = cur.fetchall()
     cur.close()
 
-    return render_template('list_reports.html', reports=reports)
+    return render_template('list_report.html', reports=reports)
 
 
 @app.route('/swimmer_dashboard')
@@ -496,5 +497,5 @@ def logout():
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000)
+    app.run(host='0.0.0.0', port=5001)
 
