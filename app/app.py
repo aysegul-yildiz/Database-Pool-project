@@ -86,6 +86,7 @@ def register():
             proficiency = request.form.get('proficiency') or "Beginner"
             certification_level = request.form.get('certification_level') or "Level 1"
             specialization = request.form.get('specialization') or "General"
+            start_date = datetime.today().date() 
 
             if not all([first_name, surname, phone, email, password, user_type]):
                 flash("Please fill in all required fields!", "danger")
@@ -105,6 +106,10 @@ def register():
                 cur.execute("INSERT INTO Admin (user_id, admin_password) VALUES (%s, %s)", (user_id, password))
             elif user_type == 'Swimmer':
                 cur.execute("INSERT INTO Swimmer (user_id, proficiency) VALUES (%s, %s)", (user_id, proficiency))
+                cur.execute("""
+                    INSERT INTO Member (user_id, start_date, end_date) 
+                    VALUES (%s, %s, %s)
+                """, (user_id, start_date, None))
             elif user_type == 'Lifeguard':
                 cur.execute("""
                     INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) 
@@ -371,56 +376,63 @@ def list_report():
 
 @app.route('/swimmer_dashboard')
 def swimmer_dashboard():
+    
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
         flash("Unauthorized access!", "danger")
         return redirect(url_for('login'))
     return render_template('swimmer_dashboard.html')
+
 @app.route('/group_educational_sessions', methods=['GET', 'POST'])
 def group_educational_sessions():
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
         flash("Unauthorized access!", "danger")
         return redirect(url_for('login'))
+    
+    # Get the swimmer_id from session
+    swimmer_id = session.get('userid')
+    print(f"Swimmer ID from session: {swimmer_id}", flush=True)
+
 
     if request.method == 'POST':
         session_id = request.form.get('session_id')
-        swimmer_id = session['userid']
         booking_date = datetime.today().date()
 
         cur = mysql.connection.cursor()
-        cur.execute("""
-            SELECT * FROM Booking_Member 
-            WHERE member_id = %s AND session_id = %s
-        """, (swimmer_id, session_id))
-        existing_booking = cur.fetchone()
+        # Check if swimmer exists in Member table
+        cur.execute("SELECT * FROM Member WHERE user_id = %s", (swimmer_id,))
+        member_exists = cur.fetchone()
 
-        if existing_booking:
-            flash("You have already booked this session!", "danger")
-        else:
-            cur.execute("""
-                INSERT INTO Booking_Member (session_id, member_id, booking_date) 
-                VALUES (%s, %s, %s)
-            """, (session_id, swimmer_id, booking_date))
-            mysql.connection.commit()
-            flash("Session booked successfully!", "success")
+        if not member_exists:
+            flash("You are not a valid member to book this session!", "danger")
+            return redirect(url_for('group_educational_sessions'))
+
+        # Insert booking
+        cur.execute("""
+            INSERT INTO Booking_Member (session_id, member_id, booking_date) 
+            VALUES (%s, %s, %s)
+        """, (session_id, swimmer_id, booking_date))
+        mysql.connection.commit()
+        flash("Session booked successfully!", "success")
         cur.close()
         return redirect(url_for('group_educational_sessions'))
 
+    # Fetch group educational sessions
     cur = mysql.connection.cursor()
     cur.execute("""
         SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
-               COALESCE(p.pool_type, '') AS pool_type, COALESCE(l.lane_id, '') AS lane_id
+               p.pool_type, l.lane_id
         FROM Group_Session gs
         JOIN Educational_Session es ON gs.session_id = es.session_id
         JOIN Session s ON es.session_id = s.session_id
         JOIN Coach c ON es.coach_id = c.user_id
         JOIN User u ON c.user_id = u.user_id
-        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
-        LEFT JOIN Pool p ON l.pool_id = p.pool_id;
+        JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        JOIN Pool p ON l.pool_id = p.pool_id
     """)
     group_sessions = cur.fetchall()
     cur.close()
 
-    return render_template('group_educational_session.html', group_sessions=group_sessions)
+    return render_template('group_educational_session.html', Group_session=group_sessions)
 
 
 @app.route('/private_educational_sessions', methods=['GET', 'POST'])
