@@ -512,7 +512,7 @@ def logout():
     return redirect(url_for('login'))
 
 ######### SWIMMER DASHBOARD ROUTE ###########
-@app.route('/swimmer_dashboard')
+@app.route('/swimmer_dashboard', methods=['GET', 'POST'])
 def swimmer_dashboard():
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
         flash("Unauthorized access!", "danger")
@@ -521,22 +521,24 @@ def swimmer_dashboard():
     swimmer_id = session['userid']
     cur = mysql.connection.cursor()
 
-    # Fetch past sessions with full details
+    # Fetch past sessions with details and comment status
     cur.execute("""
-        SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
-               u.first_name AS coach_name, p.pool_type, l.lane_id
-        FROM Booking_Member bm
-        JOIN Session s ON bm.session_id = s.session_id
-        LEFT JOIN Educational_Session es ON s.session_id = es.session_id
-        LEFT JOIN Coach c ON es.coach_id = c.user_id
-        LEFT JOIN User u ON c.user_id = u.user_id
-        LEFT JOIN Pool p ON s.pool_id = p.pool_id
-        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
-        WHERE bm.member_id = %s AND s.start_time < NOW();
-    """, (swimmer_id,))
+    SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
+           u.first_name AS coach_name, p.pool_type, l.lane_id,
+           (SELECT c.rating FROM Comment c WHERE c.user_id = %s AND c.session_id = bm.session_id LIMIT 1) AS rating
+    FROM Booking_Member bm
+    JOIN Session s ON bm.session_id = s.session_id
+    LEFT JOIN Educational_Session es ON s.session_id = es.session_id
+    LEFT JOIN Coach c ON es.coach_id = c.user_id
+    LEFT JOIN User u ON c.user_id = u.user_id
+    LEFT JOIN Pool p ON s.pool_id = p.pool_id
+    LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+    WHERE bm.member_id = %s AND s.start_time < NOW();
+    """, (swimmer_id, swimmer_id))
     past_sessions = cur.fetchall()
 
-    # Fetch future sessions with full details
+
+    # Fetch future sessions
     cur.execute("""
         SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
                u.first_name AS coach_name, p.pool_type, l.lane_id
@@ -551,10 +553,24 @@ def swimmer_dashboard():
     """, (swimmer_id,))
     future_sessions = cur.fetchall()
 
-    cur.close()
+    if request.method == 'POST':
+        session_id = request.form.get('session_id')
+        rating = request.form.get('rating')
+        comment_text = request.form.get('comment')
 
-    # Render the template with updated session details
+        if session_id and rating and comment_text:
+            cur.execute("""
+                INSERT INTO Comment (user_id, session_id, rating, comment, rating_date)
+                VALUES (%s, %s, %s, %s, NOW())
+            """, (swimmer_id, session_id, rating, comment_text))
+            mysql.connection.commit()
+            flash("Your comment has been saved!", "success")
+
+        return redirect(url_for('swimmer_dashboard'))
+
+    cur.close()
     return render_template('swimmer_dashboard.html', past_sessions=past_sessions, future_sessions=future_sessions)
+
 
 
 

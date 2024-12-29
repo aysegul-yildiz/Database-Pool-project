@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Swimmer Dashboard</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
     <style>
         /* Genel Ayarlar */
         body {
@@ -14,9 +15,8 @@
             color: #333;
         }
 
-        /* Header Tasarımı */
         header {
-            background-color: #d7e3fc; /* Pastel Mavi */
+            background-color: #d7e3fc;
             color: #444;
             padding: 1rem 2rem;
             display: flex;
@@ -44,7 +44,6 @@
             border-bottom: 2px solid #888;
         }
 
-        /* Ana Bölüm */
         main {
             padding: 2rem;
             max-width: 900px;
@@ -55,7 +54,7 @@
         }
 
         h3 {
-            color: #6c7ae0; /* Pastel Mor */
+            color: #6c7ae0;
             margin-bottom: 1rem;
             font-size: 1.4rem;
             border-bottom: 1px solid #e0e0e0;
@@ -75,7 +74,7 @@
         }
 
         table th {
-            background-color: #d7e3fc; /* Pastel Mavi */
+            background-color: #d7e3fc;
             color: #333;
             font-weight: bold;
         }
@@ -96,6 +95,91 @@
             font-size: 0.85rem;
             margin-top: 2rem;
             border-top: 2px solid #c3daf7;
+        }
+
+        .star-display-container {
+            display: flex;
+            gap: 0.2rem;
+        }
+
+        .filled {
+            color: #ffca28; /* Dolu yıldız rengi */
+            font-size: 1.5rem;
+        }
+
+        .empty {
+            color: #ccc; /* Boş yıldız rengi */
+            font-size: 1.5rem;
+        }
+
+
+        .comment-container {
+            background-color: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-top: 0.5rem;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .rating {
+            direction: rtl;
+            font-size: 1.5rem;
+            display: flex;
+            gap: 0.3rem;
+        }
+
+        .rating input[type="radio"] {
+            display: none;
+        }
+
+        .rating label {
+            cursor: pointer;
+            color: #ccc;
+            font-size: 2rem;
+        }
+
+        .rating label:before {
+            content: '\2605'; /* Yıldız sembolü */
+        }
+
+        .rating input[type="radio"]:checked ~ label,
+        .rating label:hover,
+        .rating label:hover ~ label {
+            color: #ffca28;
+        }
+
+        .save-btn, .cancel-btn {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 0.45rem 0.9rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .cancel-btn {
+            background-color: #dc3545;
+        }
+
+        .save-btn:hover {
+            background-color: #218838;
+        }
+
+        .cancel-btn:hover {
+            background-color: #c82333;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 100px; /* Daha küçük bir boyut ayarladık */
+            max-height: 150px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            padding: 0.6rem; /* Kenar boşluğunu artırdık */
+            font-size: 0.9rem;
+            resize: vertical;
         }
     </style>
 </head>
@@ -135,7 +219,6 @@
                 {% endfor %}
             </tbody>
         </table>
-
         <h3>Past Sessions</h3>
         <table>
             <thead>
@@ -146,6 +229,7 @@
                     <th>Coach</th>
                     <th>Pool</th>
                     <th>Lane</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -157,15 +241,64 @@
                     <td>{{ ses[4] }}</td>
                     <td>{{ ses[5] }}</td>
                     <td>{{ ses[6] }}</td>
+                    <td>
+                      {% if not ses[7] %}
+                      <button onclick="openCommentBox('{{ ses[0] }}')" id="add-comment-btn-{{ ses[0] }}">Add Comment</button>
+                      <div id="comment-box-{{ ses[0] }}" class="comment-container" style="display: none;">
+                          <form method="POST">
+                              <input type="hidden" name="session_id" value="{{ ses[0] }}">
+                              <label for="rating">Rating:</label>
+                              <div class="rating">
+                                  <input type="radio" name="rating" value="5" id="star5-{{ ses[0] }}"><label for="star5-{{ ses[0] }}"></label>
+                                  <input type="radio" name="rating" value="4" id="star4-{{ ses[0] }}"><label for="star4-{{ ses[0] }}"></label>
+                                  <input type="radio" name="rating" value="3" id="star3-{{ ses[0] }}"><label for="star3-{{ ses[0] }}"></label>
+                                  <input type="radio" name="rating" value="2" id="star2-{{ ses[0] }}"><label for="star2-{{ ses[0] }}"></label>
+                                  <input type="radio" name="rating" value="1" id="star1-{{ ses[0] }}"><label for="star1-{{ ses[0] }}"></label>
+                              </div>
+                              <label for="comment">Comment:</label>
+                              <textarea name="comment" placeholder="Write your comment..." required></textarea>
+                              <button type="button" class="cancel-btn" onclick="closeCommentBox('{{ ses[0] }}')">Cancel</button>
+                              <button type="submit" class="save-btn">Save</button>
+                          </form>
+                      </div>
+                      {% else %}
+                      <div class="star-display-container">
+                          {% for i in range(1, 6) %}
+                          <i class="fas fa-star {% if i <= (ses[7] | int) %}filled{% else %}empty{% endif %}"></i>
+                          {% endfor %}
+                      </div>
+                      {% endif %}
+                  </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </main>
-
     <footer>
         &copy; 2024 Pool Management System. All rights reserved.
     </footer>
+    <script>
+        function openCommentBox(sessionId) {
+            const commentBox = document.getElementById(`comment-box-${sessionId}`);
+            const addButton = document.getElementById(`add-comment-btn-${sessionId}`);
+            if (commentBox) {
+                commentBox.style.display = 'block';
+            }
+            if (addButton) {
+                addButton.style.display = 'none';
+            }
+        }
+
+        function closeCommentBox(sessionId) {
+            const commentBox = document.getElementById(`comment-box-${sessionId}`);
+            const addButton = document.getElementById(`add-comment-btn-${sessionId}`);
+            if (commentBox) {
+                commentBox.style.display = 'none';
+            }
+            if (addButton) {
+                addButton.style.display = 'inline-block';
+            }
+        }
+    </script>
 </body>
 </html>
-
