@@ -4,11 +4,148 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Coach Dashboard</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #fefefe;
+            color: #333;
+        }
+
+        header {
+            background-color: #d7e3fc;
+            color: #444;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #c3daf7;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+        }
+
+        nav a {
+            margin-left: 1rem;
+            color: #444;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        nav a:hover {
+            border-bottom: 2px solid #888;
+        }
+
+        main {
+            padding: 2rem;
+            max-width: 900px;
+            margin: 2rem auto;
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        h3 {
+            color: #6c7ae0;
+            margin-bottom: 1rem;
+            font-size: 1.4rem;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 0.5rem;
+        }
+
+        .average-rating {
+            font-size: 1.2rem;
+            color: #444;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .star-display-container {
+            display: flex;
+            gap: 0.3rem;
+            justify-content: center;
+        }
+
+        .filled {
+            color: #ffca28; /* Dolu yıldız rengi */
+            font-size: 1.5rem;
+        }
+
+        .empty {
+            color: #ccc; /* Boş yıldız rengi */
+            font-size: 1.5rem;
+        }
+
+        .comment-box {
+            background-color: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .comment-text {
+            font-size: 1rem;
+            color: #555;
+            margin-top: 0.5rem;
+        }
+
+        footer {
+            text-align: center;
+            padding: 1rem;
+            background-color: #d7e3fc;
+            color: #444;
+            font-size: 0.85rem;
+            margin-top: 2rem;
+            border-top: 2px solid #c3daf7;
+        }
+    </style>
 </head>
 <body>
-    <h1>Welcome, {{ session['first_name'] }}</h1>
-    <p>This is the Coach Dashboard.</p>
-    <a href="{{ url_for('create_class') }}">Create Class:</a>
-    <a href="{{ url_for('logout') }}">Logout</a>
+    <header>
+        <h1>Welcome, {{ session['first_name'] }}</h1>
+        <nav>
+            <a href="{{ url_for('create_class') }}">Create Class</a>
+            <a href="{{ url_for('logout') }}">Logout</a>
+        </nav>
+    </header>
+
+    <main>
+        <!-- Display Average Rating -->
+        <div class="average-rating">
+            <strong>Average Rating:</strong>
+            <div class="star-display-container">
+                {% for i in range(1, 6) %}
+                <i class="fas fa-star {% if i <= average_rating %}filled{% else %}empty{% endif %}"></i>
+                {% endfor %}
+            </div>
+            <span>({{ formatted_average }})</span>
+        </div>
+
+        <!-- Display Comments -->
+        <h3>User Feedback</h3>
+        {% for comment in comments %}
+        <div class="comment-box">
+            <div class="star-display-container">
+                {% for i in range(1, 6) %}
+                <i class="fas fa-star {% if i <= (comment[0] | int) %}filled{% else %}empty{% endif %}"></i>
+                {% endfor %}
+            </div>
+            <div class="comment-text">{{ comment[1] }}</div>
+        </div>
+        {% endfor %}
+    </main>
+
+    <footer>
+        &copy; 2024 Pool Management System. All rights reserved.
+    </footer>
 </body>
 </html>

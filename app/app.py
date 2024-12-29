@@ -495,7 +495,37 @@ def coach_dashboard():
     if 'loggedin' not in session or session.get('user_type') != 'Coach':
         flash("Unauthorized access!", "danger")
         return redirect(url_for('login'))
-    return render_template('coach_dashboard.html')
+    
+    coach_id = session['userid']
+    cur = mysql.connection.cursor()
+
+    # Fetch average rating
+    cur.execute("""
+        SELECT AVG(rating) AS average_rating
+        FROM Comment c
+        JOIN Educational_Session es ON c.session_id = es.session_id
+        WHERE es.coach_id = %s
+    """, (coach_id,))
+    average_rating = cur.fetchone()[0] or 0
+
+    # Fetch comments and ratings
+    cur.execute("""
+        SELECT c.rating, c.comment
+        FROM Comment c
+        JOIN Educational_Session es ON c.session_id = es.session_id
+        WHERE es.coach_id = %s
+    """, (coach_id,))
+    comments = cur.fetchall()
+    
+    cur.close()
+
+    return render_template(
+        'coach_dashboard.html', 
+        average_rating=average_rating, 
+        formatted_average=f"{average_rating:.2f}",
+        comments=comments
+    )
+
 
 
 @app.route('/lifeguard_dashboard')
