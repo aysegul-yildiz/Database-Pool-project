@@ -68,7 +68,6 @@ def login():
 
     return render_template('login.html')
 
-
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     cur = None  # Initialize `cur` to ensure it is always defined
@@ -80,14 +79,19 @@ def register():
             phone = request.form.get('phone')
             email = request.form.get('email')
             password = request.form.get('password')
+            date_of_birth = request.form.get('date_of_birth')
+            medical_conditions = request.form.get('medical_conditions')
+            blood_type = request.form.get('blood_type')
             user_type = request.form.get('user_type')
 
             # Role-Specific Fields
             proficiency = request.form.get('proficiency') or "Beginner"
-            certification_level = request.form.get('certification_level') or "Level 1"
-            specialization = request.form.get('specialization') or "General"
-            start_date = datetime.today().date() 
+            role = request.form.get('role') or "Recreational"
+            access_level = request.form.get('access_level') or "General"
+            membership_type = request.form.get('membership_type') or "Standard"
+            start_date = datetime.today().date()
 
+            # Validate Required Fields
             if not all([first_name, surname, phone, email, password, user_type]):
                 flash("Please fill in all required fields!", "danger")
                 return render_template('register.html')
@@ -96,46 +100,54 @@ def register():
 
             # Insert into User table
             cur.execute("""
-                INSERT INTO User (password, first_name, surname, phone, email)
-                VALUES (%s, %s, %s, %s, %s)
-            """, (password, first_name, surname, phone, email))
+                INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """, (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type))
             user_id = cur.lastrowid
+            mysql.connection.commit()  # Commit after User insertion
 
-            # Insert into Role-Specific Tables
+            print(f"User created with ID: {user_id}", flush=True)
+
+            # Role-Specific Insertions
             if user_type == 'Admin':
                 cur.execute("INSERT INTO Admin (user_id, admin_password) VALUES (%s, %s)", (user_id, password))
             elif user_type == 'Swimmer':
-                cur.execute("INSERT INTO Swimmer (user_id, proficiency) VALUES (%s, %s)", (user_id, proficiency))
                 cur.execute("""
-                    INSERT INTO Member (user_id, start_date, end_date) 
-                    VALUES (%s, %s, %s)
-                """, (user_id, start_date, None))
+                    INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
+                    VALUES (%s, %s, %s, %s, %s)
+                """, (user_id, role, access_level, proficiency, membership_type))
+                cur.execute("""
+                    INSERT INTO Member (user_id, start_date, end_date)
+                    VALUES (%s, %s, NULL)
+                """, (user_id, start_date))
             elif user_type == 'Lifeguard':
                 cur.execute("""
-                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) 
+                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
                     VALUES (%s, 0, 'Unassigned', 'Unknown')
                 """, (user_id,))
-                cur.execute("INSERT INTO Lifeguard (user_id, certification_level) VALUES (%s, %s)", (user_id, certification_level))
+                cur.execute("INSERT INTO Lifeguard (user_id, certification_level) VALUES (%s, %s)", (user_id, "Level 1"))
             elif user_type == 'Coach':
                 cur.execute("""
-                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) 
+                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
                     VALUES (%s, 0, 'Unassigned', 'Unknown')
                 """, (user_id,))
-                cur.execute("INSERT INTO Coach (user_id, specialization) VALUES (%s, %s)", (user_id, specialization))
+                cur.execute("INSERT INTO Coach (user_id, specialization) VALUES (%s, %s)", (user_id, "General"))
 
             mysql.connection.commit()
             flash("Registration successful!", "success")
             return redirect(url_for('login'))
 
         except Exception as e:
-            if cur:
-                mysql.connection.rollback()
+            mysql.connection.rollback()  # Rollback all changes on error
+            print(f"Error during registration: {str(e)}", flush=True)
             flash(f"Registration failed: {str(e)}", "danger")
+
         finally:
             if cur:
                 cur.close()
 
     return render_template('register.html')
+
 @app.route('/nonmember_dashboard', methods=['GET', 'POST'])
 def nonmember_dashboard():
     if request.method == 'POST':
@@ -387,58 +399,38 @@ def list_report():
 
     return render_template('list_report.html', reports=reports)
 
-
 @app.route('/group_educational_sessions', methods=['GET', 'POST'])
 def group_educational_sessions():
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
         flash("Unauthorized access!", "danger")
         return redirect(url_for('login'))
     
-    # Get the swimmer_id from session
     swimmer_id = session.get('userid')
-    print(f"Swimmer ID from session: {swimmer_id}", flush=True)
+    print(f"Swimmer ID: {swimmer_id}", flush=True)
 
-
-    if request.method == 'POST':
-        session_id = request.form.get('session_id')
-        booking_date = datetime.today().date()
-
-        cur = mysql.connection.cursor()
-        # Check if swimmer exists in Member table
-        cur.execute("SELECT * FROM Member WHERE user_id = %s", (swimmer_id,))
-        member_exists = cur.fetchone()
-
-        if not member_exists:
-            flash("You are not a valid member to book this session!", "danger")
-            return redirect(url_for('group_educational_sessions'))
-
-        # Insert booking
-        cur.execute("""
-            INSERT INTO Booking_Member (session_id, member_id, booking_date) 
-            VALUES (%s, %s, %s)
-        """, (session_id, swimmer_id, booking_date))
-        mysql.connection.commit()
-        flash("Session booked successfully!", "success")
-        cur.close()
-        return redirect(url_for('group_educational_sessions'))
-
-    # Fetch group educational sessions
     cur = mysql.connection.cursor()
-    cur.execute("""
-        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
-               p.pool_type, l.lane_id
-        FROM Group_Session gs
-        JOIN Educational_Session es ON gs.session_id = es.session_id
-        JOIN Session s ON es.session_id = s.session_id
-        JOIN Coach c ON es.coach_id = c.user_id
-        JOIN User u ON c.user_id = u.user_id
-        JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
-        JOIN Pool p ON l.pool_id = p.pool_id
-    """)
-    group_sessions = cur.fetchall()
-    cur.close()
 
-    return render_template('group_educational_session.html', Group_session=group_sessions)
+    # Debug query execution
+    try:
+        cur.execute("""
+            SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
+                   p.pool_type, l.lane_id
+            FROM Group_Session gs
+            JOIN Educational_Session es ON gs.session_id = es.session_id
+            JOIN Session s ON es.session_id = s.session_id
+            JOIN Coach c ON es.coach_id = c.user_id
+            JOIN User u ON c.user_id = u.user_id
+            JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+            JOIN Pool p ON l.pool_id = p.pool_id
+        """)
+        group_sessions = cur.fetchall()
+        print(f"Group Sessions: {group_sessions}", flush=True)
+    except Exception as e:
+        print(f"Error fetching group sessions: {e}", flush=True)
+        group_sessions = []
+
+    cur.close()
+    return render_template('group_educational_session.html', group_sessions=group_sessions)
 
 
 @app.route('/private_educational_sessions', methods=['GET', 'POST'])
