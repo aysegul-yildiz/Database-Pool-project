@@ -25,7 +25,7 @@ CREATE TABLE Pool (
 CREATE TABLE Lane (
     lane_id INT,
     pool_id INT,
-    PRIMARY KEY (lane_id, pool_id) ON DELETE CASCADE,
+    PRIMARY KEY (lane_id, pool_id),
     FOREIGN KEY (pool_id) REFERENCES Pool(pool_id) ON DELETE CASCADE
 );
 CREATE TABLE Swimmer (
@@ -57,7 +57,7 @@ CREATE TABLE Lifeguard (
 CREATE TABLE Guards (
     pool_id INT,
     lifeguard_id INT,
-    PRIMARY KEY (pool_id, lifeguard_id) ON DELETE CASCADE,
+    PRIMARY KEY (pool_id, lifeguard_id),
     FOREIGN KEY (pool_id) REFERENCES Pool(pool_id) ON DELETE CASCADE,
     FOREIGN KEY (lifeguard_id) REFERENCES Lifeguard(user_id) ON DELETE CASCADE
 );
@@ -109,7 +109,7 @@ CREATE TABLE Group_Session_Lane (
     session_id INT,
     lane_id INT,
     pool_id INT,
-    PRIMARY KEY (session_id, lane_id, pool_id)  ON DELETE CASCADE,
+    PRIMARY KEY (session_id, lane_id, pool_id),
     FOREIGN KEY (session_id) REFERENCES Group_Session(session_id)  ON DELETE CASCADE,
     FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)  ON DELETE CASCADE
 );
