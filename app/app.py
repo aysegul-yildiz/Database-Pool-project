@@ -71,9 +71,10 @@ def login():
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
+    cur = None  # Initialize `cur` to ensure it is always defined
     if request.method == 'POST':
         try:
-            # Ortak Alanlar
+            # Common Fields
             first_name = request.form.get('first_name')
             surname = request.form.get('surname')
             phone = request.form.get('phone')
@@ -81,12 +82,11 @@ def register():
             password = request.form.get('password')
             user_type = request.form.get('user_type')
 
-            # Role Özel Alanlar
+            # Role-Specific Fields
             proficiency = request.form.get('proficiency') or "Beginner"
             certification_level = request.form.get('certification_level') or "Level 1"
             specialization = request.form.get('specialization') or "General"
-
-            print(f"Form Data: {first_name}, {surname}, {phone}, {email}, {password}, {user_type}")
+            start_date = datetime.today().date() 
 
             if not all([first_name, surname, phone, email, password, user_type]):
                 flash("Please fill in all required fields!", "danger")
@@ -94,23 +94,33 @@ def register():
 
             cur = mysql.connection.cursor()
 
-            # Kullanıcı Ekle
+            # Insert into User table
             cur.execute("""
                 INSERT INTO User (password, first_name, surname, phone, email)
                 VALUES (%s, %s, %s, %s, %s)
             """, (password, first_name, surname, phone, email))
             user_id = cur.lastrowid
 
-            # Role Tabloları
+            # Insert into Role-Specific Tables
             if user_type == 'Admin':
                 cur.execute("INSERT INTO Admin (user_id, admin_password) VALUES (%s, %s)", (user_id, password))
             elif user_type == 'Swimmer':
                 cur.execute("INSERT INTO Swimmer (user_id, proficiency) VALUES (%s, %s)", (user_id, proficiency))
+                cur.execute("""
+                    INSERT INTO Member (user_id, start_date, end_date) 
+                    VALUES (%s, %s, %s)
+                """, (user_id, start_date, None))
             elif user_type == 'Lifeguard':
-                cur.execute("INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) VALUES (%s, 0, 'Unassigned', 'Unknown')", (user_id,))
+                cur.execute("""
+                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) 
+                    VALUES (%s, 0, 'Unassigned', 'Unknown')
+                """, (user_id,))
                 cur.execute("INSERT INTO Lifeguard (user_id, certification_level) VALUES (%s, %s)", (user_id, certification_level))
             elif user_type == 'Coach':
-                cur.execute("INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) VALUES (%s, 0, 'Unassigned', 'Unknown')", (user_id,))
+                cur.execute("""
+                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address) 
+                    VALUES (%s, 0, 'Unassigned', 'Unknown')
+                """, (user_id,))
                 cur.execute("INSERT INTO Coach (user_id, specialization) VALUES (%s, %s)", (user_id, specialization))
 
             mysql.connection.commit()
@@ -118,30 +128,22 @@ def register():
             return redirect(url_for('login'))
 
         except Exception as e:
-            mysql.connection.rollback()
-            import traceback
-            traceback.print_exc()
+            if cur:
+                mysql.connection.rollback()
             flash(f"Registration failed: {str(e)}", "danger")
         finally:
-            cur.close()
+            if cur:
+                cur.close()
 
     return render_template('register.html')
-
-
 @app.route('/nonmember_dashboard', methods=['GET', 'POST'])
 def nonmember_dashboard():
-    # Simulate a Non-Member Visit
-    session['loggedin'] = False
-    session['user_type'] = 'NonMember'
-
     if request.method == 'POST':
-        # Booking logic for non-members
         session_id = request.form.get('session_id')
-        nonmember_id = request.form.get('nonmember_id')  # Assume a placeholder for demo
+        nonmember_id = 0  # Replace this with a valid nonmember tracking mechanism
         booking_date = datetime.today().date()
 
         cur = mysql.connection.cursor()
-        # Check for existing booking
         cur.execute("""
             SELECT * FROM Booking_NonMember 
             WHERE nonmember_id = %s AND session_id = %s
@@ -151,7 +153,6 @@ def nonmember_dashboard():
         if existing_booking:
             flash("You have already booked this session!", "danger")
         else:
-            # Book the session
             cur.execute("""
                 INSERT INTO Booking_NonMember (session_id, nonmember_id, booking_date) 
                 VALUES (%s, %s, %s)
@@ -161,20 +162,22 @@ def nonmember_dashboard():
         cur.close()
         return redirect(url_for('nonmember_dashboard'))
 
-    # Fetch available group educational sessions
     cur = mysql.connection.cursor()
     cur.execute("""
-        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name 
+        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
+               COALESCE(p.pool_type, '') AS pool_type, COALESCE(l.lane_id, '') AS lane_id
         FROM Group_Session gs
         JOIN Educational_Session es ON gs.session_id = es.session_id
         JOIN Session s ON es.session_id = s.session_id
         JOIN Coach c ON es.coach_id = c.user_id
         JOIN User u ON c.user_id = u.user_id
+        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        LEFT JOIN Pool p ON l.pool_id = p.pool_id;
     """)
     group_sessions = cur.fetchall()
     cur.close()
 
-    return render_template('nonmember_dashboard.html', Group_session=group_sessions)
+    return render_template('nonmember_dashboard.html', group_sessions=group_sessions)
 
 
 
@@ -343,40 +346,36 @@ def create_report():
 
         # Insert into report table
         admin_id = session['userid']
-        # Suppose 'name' is provided by admin from a form, or we just name it automatically
         report_name = request.form.get('report_name') or "Monthly Report"
 
         cur.execute("""
-            INSERT INTO Report (admin_id, name, maxhour_instructor, minhour_instructor)
-            VALUES (%s, %s, %s, %s)
-        """, (admin_id, report_name, maxhour_instructor, minhour_instructor))
+            INSERT INTO Report (admin_id, name, maxhour_instructor, minhour_instructor, rush_hours, maxhour_swimmer, new_members)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (admin_id, report_name, maxhour_instructor, minhour_instructor, rush_hours, maxhour_swimmer, new_members))
         
-        report_id = cur.lastrowid
-
-        # If rush_hours, maxhour_swimmer, and new_members also need to be stored,
-        # ensure the Report table has those columns. If not, you may need to add them.
-        # For example:
-        # ALTER TABLE Report ADD COLUMN rush_hours INT;
-        # ALTER TABLE Report ADD COLUMN maxhour_swimmer INT;
-        # ALTER TABLE Report ADD COLUMN new_members INT;
-        # Then:
-        cur.execute("""
-            UPDATE Report
-            SET rush_hours = %s, maxhour_swimmer = %s, new_members = %s
-            WHERE report_id = %s
-        """, (rush_hours, maxhour_swimmer, new_members, report_id))
+        report_id = cur.lastrowid  # Get the ID of the newly created report
 
         mysql.connection.commit()
+
+        # Fetch the newly created report
+        cur.execute("""
+            SELECT report_id, name, rush_hours, maxhour_instructor, minhour_instructor, maxhour_swimmer, new_members
+            FROM Report
+            WHERE report_id = %s
+        """, (report_id,))
+        created_report = cur.fetchone()
+
         cur.close()
 
-        flash("Report created successfully!", "success")
-        return redirect(url_for('list_reports'))
+        # Render the report creation confirmation page with the created report
+        return render_template('created_report.html', report=created_report)
 
     return render_template('create_report.html')
 
+
  # ---------------------ADMIN LIST REPORT----------------
 @app.route('/admin/reports')
-def list_reports():
+def list_report():
     if 'loggedin' not in session or session.get('user_type') != 'Admin':
         flash("You must be logged in as Admin to access this page.", "danger")
         return redirect(url_for('login'))
@@ -386,15 +385,109 @@ def list_reports():
     reports = cur.fetchall()
     cur.close()
 
-    return render_template('list_reports.html', reports=reports)
+    return render_template('list_report.html', reports=reports)
 
 
-@app.route('/swimmer_dashboard')
-def swimmer_dashboard():
+@app.route('/group_educational_sessions', methods=['GET', 'POST'])
+def group_educational_sessions():
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
         flash("Unauthorized access!", "danger")
         return redirect(url_for('login'))
-    return render_template('swimmer_dashboard.html')
+    
+    # Get the swimmer_id from session
+    swimmer_id = session.get('userid')
+    print(f"Swimmer ID from session: {swimmer_id}", flush=True)
+
+
+    if request.method == 'POST':
+        session_id = request.form.get('session_id')
+        booking_date = datetime.today().date()
+
+        cur = mysql.connection.cursor()
+        # Check if swimmer exists in Member table
+        cur.execute("SELECT * FROM Member WHERE user_id = %s", (swimmer_id,))
+        member_exists = cur.fetchone()
+
+        if not member_exists:
+            flash("You are not a valid member to book this session!", "danger")
+            return redirect(url_for('group_educational_sessions'))
+
+        # Insert booking
+        cur.execute("""
+            INSERT INTO Booking_Member (session_id, member_id, booking_date) 
+            VALUES (%s, %s, %s)
+        """, (session_id, swimmer_id, booking_date))
+        mysql.connection.commit()
+        flash("Session booked successfully!", "success")
+        cur.close()
+        return redirect(url_for('group_educational_sessions'))
+
+    # Fetch group educational sessions
+    cur = mysql.connection.cursor()
+    cur.execute("""
+        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
+               p.pool_type, l.lane_id
+        FROM Group_Session gs
+        JOIN Educational_Session es ON gs.session_id = es.session_id
+        JOIN Session s ON es.session_id = s.session_id
+        JOIN Coach c ON es.coach_id = c.user_id
+        JOIN User u ON c.user_id = u.user_id
+        JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        JOIN Pool p ON l.pool_id = p.pool_id
+    """)
+    group_sessions = cur.fetchall()
+    cur.close()
+
+    return render_template('group_educational_session.html', Group_session=group_sessions)
+
+
+@app.route('/private_educational_sessions', methods=['GET', 'POST'])
+def private_educational_sessions():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    if request.method == 'POST':
+        session_id = request.form.get('session_id')
+        swimmer_id = session['userid']
+        booking_date = datetime.today().date()
+
+        cur = mysql.connection.cursor()
+        cur.execute("""
+            SELECT * FROM Booking_Member 
+            WHERE member_id = %s AND session_id = %s
+        """, (swimmer_id, session_id))
+        existing_booking = cur.fetchone()
+
+        if existing_booking:
+            flash("You have already booked this session!", "danger")
+        else:
+            cur.execute("""
+                INSERT INTO Booking_Member (session_id, member_id, booking_date) 
+                VALUES (%s, %s, %s)
+            """, (session_id, swimmer_id, booking_date))
+            mysql.connection.commit()
+            flash("Session booked successfully!", "success")
+        cur.close()
+        return redirect(url_for('private_educational_sessions'))
+
+    cur = mysql.connection.cursor()
+    cur.execute("""
+        SELECT ps.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
+               p.pool_type, l.lane_id
+        FROM Private_Session ps
+        JOIN Educational_Session es ON ps.session_id = es.session_id
+        JOIN Session s ON es.session_id = s.session_id
+        JOIN Coach c ON es.coach_id = c.user_id
+        JOIN User u ON c.user_id = u.user_id
+        JOIN Lane l ON ps.lane_id = l.lane_id AND ps.pool_id = l.pool_id
+        JOIN Pool p ON l.pool_id = p.pool_id
+    """)
+    private_sessions = cur.fetchall()
+    cur.close()
+
+    return render_template('private_educational_session.html', Private_session=private_sessions)
+
 
 
 @app.route('/coach_dashboard')
@@ -418,9 +511,53 @@ def logout():
     flash("You have been logged out.", "success")
     return redirect(url_for('login'))
 
+######### SWIMMER DASHBOARD ROUTE ###########
+@app.route('/swimmer_dashboard')
+def swimmer_dashboard():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    swimmer_id = session['userid']
+    cur = mysql.connection.cursor()
+
+    # Fetch past sessions with full details
+    cur.execute("""
+        SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
+               u.first_name AS coach_name, p.pool_type, l.lane_id
+        FROM Booking_Member bm
+        JOIN Session s ON bm.session_id = s.session_id
+        LEFT JOIN Educational_Session es ON s.session_id = es.session_id
+        LEFT JOIN Coach c ON es.coach_id = c.user_id
+        LEFT JOIN User u ON c.user_id = u.user_id
+        LEFT JOIN Pool p ON s.pool_id = p.pool_id
+        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        WHERE bm.member_id = %s AND s.start_time < NOW();
+    """, (swimmer_id,))
+    past_sessions = cur.fetchall()
+
+    # Fetch future sessions with full details
+    cur.execute("""
+        SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
+               u.first_name AS coach_name, p.pool_type, l.lane_id
+        FROM Booking_Member bm
+        JOIN Session s ON bm.session_id = s.session_id
+        LEFT JOIN Educational_Session es ON s.session_id = es.session_id
+        LEFT JOIN Coach c ON es.coach_id = c.user_id
+        LEFT JOIN User u ON c.user_id = u.user_id
+        LEFT JOIN Pool p ON s.pool_id = p.pool_id
+        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        WHERE bm.member_id = %s AND s.start_time >= NOW();
+    """, (swimmer_id,))
+    future_sessions = cur.fetchall()
+
+    cur.close()
+
+    # Render the template with updated session details
+    return render_template('swimmer_dashboard.html', past_sessions=past_sessions, future_sessions=future_sessions)
 
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000)
+    app.run(host='0.0.0.0', port=5001)
 

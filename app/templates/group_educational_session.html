@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Group Educational Sessions</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>Group Educational Sessions</h1>
+        <a href="/swimmer_dashboard">Back to Dashboard</a>
+    </header>
+    <main>
+        <table>
+            <thead>
+                <tr>
+                    <th>Session ID</th>
+                    <th>Category Level</th>
+                    <th>Start Time</th>
+                    <th>End Time</th>
+                    <th>Coach Name</th>
+                    <th>Pool Type</th>
+                    <th>Lane</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for session in group_sessions %}
+                <tr>
+                    <td>{{ session[0] }}</td>
+                    <td>{{ session[1] }}</td>
+                    <td>{{ session[2] }}</td>
+                    <td>{{ session[3] }}</td>
+                    <td>{{ session[4] }}</td>
+                    <td>{{ session[5] }}</td>
+                    <td>{{ session[6] }}</td>
+                    <td>
+                        <form method="post" action="/group_educational_sessions">
+                            <input type="hidden" name="session_id" value="{{ session[0] }}">
+                            <button type="submit">Book Slot</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </main>
+</body>
+</html>

@@ -84,8 +84,8 @@ CREATE TABLE NonMember (
 
 CREATE TABLE Session (
     session_id INT AUTO_INCREMENT PRIMARY KEY,
-    start_time TIME,
-    end_time TIME,
+    start_time DATETIME,
+    end_time DATETIME,
     medical_restriction TEXT,
     lane_id INT,
     pool_id INT,
@@ -152,7 +152,10 @@ CREATE TABLE Report (
     name VARCHAR(100),
     maxhour_instructor INT,
     minhour_instructor INT,
-    FOREIGN KEY (admin_id) REFERENCES Admin(user_id)  ON DELETE CASCADE
+    rush_hours INT,             -- New column
+    maxhour_swimmer INT,        -- New column
+    new_members INT,            -- New column
+    FOREIGN KEY (admin_id) REFERENCES Admin(user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE Personal_Report (
@@ -213,4 +216,53 @@ VALUES (2, 10, 'Morning Shift', '123 Coach Street');
 -- Step 3: Insert into the Coach table (using the user_id from the Pool_Staff table)
 INSERT INTO Coach (user_id, specialization)
 VALUES (2, 'Swimming Techniques');
+
+
+-- Insert into the User table for Admin
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('adminPass123', 'Admin', 'User', '1234567890', 'admin@example.com', NULL, NULL, NULL);
+
+-- Insert into the Admin table
+INSERT INTO Admin (user_id, admin_password)
+VALUES (LAST_INSERT_ID(), 'adminPass123');
+
+-- Insert into the Session table
+INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id)
+VALUES 
+('2024-01-01 08:00:00', '2024-01-01 09:00:00', NULL, 1, 1),
+('2024-01-01 10:00:00', '2024-01-01 11:00:00', NULL, 1, 1),
+('2024-01-01 14:00:00', '2024-01-01 15:00:00', NULL, 1, 1),
+('2025-01-01 18:30:00', '2024-01-01 19:30:00', NULL, 1, 1),
+('2025-09-01 14:00:00', '2024-01-01 15:00:00', NULL, 1, 1);
+
+-- Insert into the Educational_Session table
+INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
+VALUES 
+(1, 2, 'Beginner', 'Basic Swimming Techniques'),
+(2, 2, 'Intermediate', 'Endurance and Technique'),
+(3, 2, 'Advanced', 'Speed and Agility Training'),
+(4, 2, 'Intermediate', 'Dive and Glide'),
+(5, 2, 'Advanced', 'Sprint Techniques');
+
+-- Insert into the Group_Session table
+INSERT INTO Group_Session (session_id, capacity)
+VALUES 
+(1, 10),
+(2, 8),
+(3, 12);
+
+-- Insert into the Group_Session_Lane table
+INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id)
+VALUES 
+(1, 1, 1),
+(2, 1, 1),
+(3, 1, 1);
+
+INSERT INTO Booking_Member (session_id, member_id, booking_date)
+VALUES
+(1, 1, '2024-01-01 08:00:00'), 
+(2, 1, '2024-01-01 10:00:00'), 
+(3, 1, '2024-01-01 14:00:00'), 
+(4, 1, '2025-01-01 18:30:00'),
+(5, 1, '2025-09-01 14:00:00');
 
