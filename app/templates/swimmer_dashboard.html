@@ -4,19 +4,168 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Swimmer Dashboard</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        /* Genel Ayarlar */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #fefefe;
+            color: #333;
+        }
+
+        /* Header Tasarımı */
+        header {
+            background-color: #d7e3fc; /* Pastel Mavi */
+            color: #444;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #c3daf7;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+        }
+
+        nav a {
+            margin-left: 1rem;
+            color: #444;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        nav a:hover {
+            border-bottom: 2px solid #888;
+        }
+
+        /* Ana Bölüm */
+        main {
+            padding: 2rem;
+            max-width: 900px;
+            margin: 2rem auto;
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        h3 {
+            color: #6c7ae0; /* Pastel Mor */
+            margin-bottom: 1rem;
+            font-size: 1.4rem;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 0.5rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 2rem;
+        }
+
+        table th, table td {
+            border: 1px solid #ddd;
+            padding: 0.8rem;
+            text-align: left;
+        }
+
+        table th {
+            background-color: #d7e3fc; /* Pastel Mavi */
+            color: #333;
+            font-weight: bold;
+        }
+
+        table tbody tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        table tbody tr:hover {
+            background-color: #f1f1f1;
+        }
+
+        footer {
+            text-align: center;
+            padding: 1rem;
+            background-color: #d7e3fc;
+            color: #444;
+            font-size: 0.85rem;
+            margin-top: 2rem;
+            border-top: 2px solid #c3daf7;
+        }
+    </style>
 </head>
 <body>
     <header>
-        <h1>Welcome to the Swimmer Dashboard</h1>
+        <h1>Welcome, {{ session['first_name'] }}</h1>
         <nav>
-            <a href="/group_educational_sessions">Book Group Educational Sessions</a>
-            <a href="/private_educational_sessions">Book Private Educational Sessions</a>
-            <a href="/logout" style="float: right;">Logout</a>
+            <a href="/group_educational_sessions">Group Sessions</a>
+            <a href="/private_educational_sessions">Private Sessions</a>
+            <a href="/logout">Logout</a>
         </nav>
     </header>
+    
     <main>
-        <p>Select an option from above to book sessions or log out.</p>
+        <h3>Future Sessions</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Start</th>
+                    <th>End</th>
+                    <th>Category</th>
+                    <th>Coach</th>
+                    <th>Pool</th>
+                    <th>Lane</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ses in future_sessions %}
+                <tr>
+                    <td>{{ ses[1] }}</td>
+                    <td>{{ ses[2] }}</td>
+                    <td>{{ ses[3] }}</td>
+                    <td>{{ ses[4] }}</td>
+                    <td>{{ ses[5] }}</td>
+                    <td>{{ ses[6] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <h3>Past Sessions</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Start</th>
+                    <th>End</th>
+                    <th>Category</th>
+                    <th>Coach</th>
+                    <th>Pool</th>
+                    <th>Lane</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ses in past_sessions %}
+                <tr>
+                    <td>{{ ses[1] }}</td>
+                    <td>{{ ses[2] }}</td>
+                    <td>{{ ses[3] }}</td>
+                    <td>{{ ses[4] }}</td>
+                    <td>{{ ses[5] }}</td>
+                    <td>{{ ses[6] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </main>
+
+    <footer>
+        &copy; 2024 Pool Management System. All rights reserved.
+    </footer>
 </body>
 </html>
+

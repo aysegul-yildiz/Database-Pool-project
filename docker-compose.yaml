@@ -4,7 +4,7 @@ services:
       context: .
     image: databasepoolproject
     ports:
-      - "5001:5000"
+      - "5001:5001"
     volumes:
       - ./app:/app
     working_dir: /app

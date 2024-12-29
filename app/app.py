@@ -374,14 +374,6 @@ def list_report():
     return render_template('list_report.html', reports=reports)
 
 
-@app.route('/swimmer_dashboard')
-def swimmer_dashboard():
-    
-    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
-        flash("Unauthorized access!", "danger")
-        return redirect(url_for('login'))
-    return render_template('swimmer_dashboard.html')
-
 @app.route('/group_educational_sessions', methods=['GET', 'POST'])
 def group_educational_sessions():
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
@@ -505,6 +497,50 @@ def logout():
     flash("You have been logged out.", "success")
     return redirect(url_for('login'))
 
+######### SWIMMER DASHBOARD ROUTE ###########
+@app.route('/swimmer_dashboard')
+def swimmer_dashboard():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    swimmer_id = session['userid']
+    cur = mysql.connection.cursor()
+
+    # Fetch past sessions with full details
+    cur.execute("""
+        SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
+               u.first_name AS coach_name, p.pool_type, l.lane_id
+        FROM Booking_Member bm
+        JOIN Session s ON bm.session_id = s.session_id
+        LEFT JOIN Educational_Session es ON s.session_id = es.session_id
+        LEFT JOIN Coach c ON es.coach_id = c.user_id
+        LEFT JOIN User u ON c.user_id = u.user_id
+        LEFT JOIN Pool p ON s.pool_id = p.pool_id
+        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        WHERE bm.member_id = %s AND s.start_time < NOW();
+    """, (swimmer_id,))
+    past_sessions = cur.fetchall()
+
+    # Fetch future sessions with full details
+    cur.execute("""
+        SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
+               u.first_name AS coach_name, p.pool_type, l.lane_id
+        FROM Booking_Member bm
+        JOIN Session s ON bm.session_id = s.session_id
+        LEFT JOIN Educational_Session es ON s.session_id = es.session_id
+        LEFT JOIN Coach c ON es.coach_id = c.user_id
+        LEFT JOIN User u ON c.user_id = u.user_id
+        LEFT JOIN Pool p ON s.pool_id = p.pool_id
+        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        WHERE bm.member_id = %s AND s.start_time >= NOW();
+    """, (swimmer_id,))
+    future_sessions = cur.fetchall()
+
+    cur.close()
+
+    # Render the template with updated session details
+    return render_template('swimmer_dashboard.html', past_sessions=past_sessions, future_sessions=future_sessions)
 
 
 

@@ -84,12 +84,13 @@ CREATE TABLE NonMember (
 
 CREATE TABLE Session (
     session_id INT AUTO_INCREMENT PRIMARY KEY,
-    start_time TIME,
-    end_time TIME,
+    start_time DATETIME,
+    end_time DATETIME,
     medical_restriction TEXT,
     lane_id INT,
     pool_id INT,
     FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)
+    
 );
 
 CREATE TABLE Educational_Session (
@@ -132,7 +133,7 @@ CREATE TABLE Booking_Member (
     booking_id INT AUTO_INCREMENT PRIMARY KEY,
     session_id INT NOT NULL,
     member_id INT NOT NULL,
-    booking_date DATE NOT NULL,
+    booking_date DATETIME NOT NULL,
     FOREIGN KEY (session_id) REFERENCES Session(session_id),
     FOREIGN KEY (member_id) REFERENCES Member(user_id)
 );
@@ -230,16 +231,20 @@ VALUES (LAST_INSERT_ID(), 'adminPass123');
 -- Insert into the Session table
 INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id)
 VALUES 
-('08:00:00', '09:00:00', NULL, 1, 1),
-('10:00:00', '11:00:00', NULL, 1, 1),
-('14:00:00', '15:00:00', NULL, 1, 1);
+('2024-01-01 08:00:00', '2024-01-01 09:00:00', NULL, 1, 1),
+('2024-01-01 10:00:00', '2024-01-01 11:00:00', NULL, 1, 1),
+('2024-01-01 14:00:00', '2024-01-01 15:00:00', NULL, 1, 1),
+('2025-01-01 18:30:00', '2024-01-01 19:30:00', NULL, 1, 1),
+('2025-09-01 14:00:00', '2024-01-01 15:00:00', NULL, 1, 1);
 
 -- Insert into the Educational_Session table
 INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
 VALUES 
 (1, 2, 'Beginner', 'Basic Swimming Techniques'),
 (2, 2, 'Intermediate', 'Endurance and Technique'),
-(3, 2, 'Advanced', 'Speed and Agility Training');
+(3, 2, 'Advanced', 'Speed and Agility Training'),
+(4, 2, 'Intermediate', 'Dive and Glide'),
+(5, 2, 'Advanced', 'Sprint Techniques');
 
 -- Insert into the Group_Session table
 INSERT INTO Group_Session (session_id, capacity)
@@ -254,3 +259,12 @@ VALUES
 (1, 1, 1),
 (2, 1, 1),
 (3, 1, 1);
+
+INSERT INTO Booking_Member (session_id, member_id, booking_date)
+VALUES
+(1, 1, '2024-01-01 08:00:00'), 
+(2, 1, '2024-01-01 10:00:00'), 
+(3, 1, '2024-01-01 14:00:00'), 
+(4, 1, '2025-01-01 18:30:00'),
+(5, 1, '2025-09-01 14:00:00');
+
