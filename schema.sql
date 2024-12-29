@@ -12,7 +12,7 @@ CREATE TABLE User (
 CREATE TABLE Admin (
     user_id INT PRIMARY KEY,
     admin_password VARCHAR(255) NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES User(user_id)
+    FOREIGN KEY (user_id) REFERENCES User(user_id) ON DELETE CASCADE
 );
 CREATE TABLE Pool (
     pool_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -25,8 +25,8 @@ CREATE TABLE Pool (
 CREATE TABLE Lane (
     lane_id INT,
     pool_id INT,
-    PRIMARY KEY (lane_id, pool_id),
-    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id)
+    PRIMARY KEY (lane_id, pool_id) ON DELETE CASCADE,
+    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id) ON DELETE CASCADE
 );
 CREATE TABLE Swimmer (
     user_id INT PRIMARY KEY,
@@ -34,32 +34,32 @@ CREATE TABLE Swimmer (
     access_level VARCHAR(50),
     proficiency VARCHAR(50),
     membership_type VARCHAR(50),
-    FOREIGN KEY (user_id) REFERENCES User(user_id)
+    FOREIGN KEY (user_id) REFERENCES User(user_id) ON DELETE CASCADE
 );
 CREATE TABLE Pool_Staff (
     user_id INT PRIMARY KEY,
     experience_year INT,
     shift_schedule VARCHAR(255),
     address VARCHAR(255),
-    FOREIGN KEY (user_id) REFERENCES User(user_id)
+    FOREIGN KEY (user_id) REFERENCES User(user_id) ON DELETE CASCADE
 );
 CREATE TABLE Coach (
     user_id INT PRIMARY KEY,
     specialization VARCHAR(255),
-    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id)
+    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id) ON DELETE CASCADE
 );
 CREATE TABLE Lifeguard (
     user_id INT PRIMARY KEY,
     certification_level VARCHAR(50),
-    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id)
+    FOREIGN KEY (user_id) REFERENCES Pool_Staff(user_id) ON DELETE CASCADE
 );
 -- LİFEHUARD ANS POOL HAVE M-M RELATIONSHIP
 CREATE TABLE Guards (
     pool_id INT,
     lifeguard_id INT,
-    PRIMARY KEY (pool_id, lifeguard_id),
-    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id),
-    FOREIGN KEY (lifeguard_id) REFERENCES Lifeguard(user_id)
+    PRIMARY KEY (pool_id, lifeguard_id) ON DELETE CASCADE,
+    FOREIGN KEY (pool_id) REFERENCES Pool(pool_id) ON DELETE CASCADE,
+    FOREIGN KEY (lifeguard_id) REFERENCES Lifeguard(user_id) ON DELETE CASCADE
 );
 CREATE TABLE Balance (
     balance_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -67,18 +67,18 @@ CREATE TABLE Balance (
     card_number VARCHAR(20),
     current_balance DECIMAL(10,2),
     session_count INT,
-    FOREIGN KEY (swimmer_id) REFERENCES Swimmer(user_id)
+    FOREIGN KEY (swimmer_id) REFERENCES Swimmer(user_id) ON DELETE CASCADE
 );
 CREATE TABLE Member (
     user_id INT PRIMARY KEY,
     start_date DATE,
     end_date DATE,
-    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id)
+    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id) ON DELETE CASCADE
 );
 CREATE TABLE NonMember (
     user_id INT PRIMARY KEY,
     visit_count INT,
-    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id)
+    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id) ON DELETE CASCADE
 );
 
 
@@ -89,7 +89,7 @@ CREATE TABLE Session (
     medical_restriction TEXT,
     lane_id INT,
     pool_id INT,
-    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)
+    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)  ON DELETE CASCADE
 );
 
 CREATE TABLE Educational_Session (
@@ -97,21 +97,21 @@ CREATE TABLE Educational_Session (
     coach_id INT,
     category_level VARCHAR(50),
     focus_area VARCHAR(255),
-    FOREIGN KEY (session_id) REFERENCES Session(session_id),
-    FOREIGN KEY (coach_id) REFERENCES Coach(user_id)
+    FOREIGN KEY (session_id) REFERENCES Session(session_id)  ON DELETE CASCADE,
+    FOREIGN KEY (coach_id) REFERENCES Coach(user_id)  ON DELETE CASCADE
 );
 CREATE TABLE Group_Session (
     session_id INT PRIMARY KEY,
     capacity INT,
-    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id)
+    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id)  ON DELETE CASCADE
 );
 CREATE TABLE Group_Session_Lane (
     session_id INT,
     lane_id INT,
     pool_id INT,
-    PRIMARY KEY (session_id, lane_id, pool_id),
-    FOREIGN KEY (session_id) REFERENCES Group_Session(session_id),
-    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)
+    PRIMARY KEY (session_id, lane_id, pool_id)  ON DELETE CASCADE,
+    FOREIGN KEY (session_id) REFERENCES Group_Session(session_id)  ON DELETE CASCADE,
+    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)  ON DELETE CASCADE
 );
 -- Since a Group_Session can have multiple lanes, 
 -- we'll need a junction table to associate each group session with multiple lanes.
@@ -119,22 +119,22 @@ CREATE TABLE Private_Session (
     session_id INT PRIMARY KEY,
     lane_id INT,
     pool_id INT,
-    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id),
-    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)
+    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id)  ON DELETE CASCADE,
+    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)  ON DELETE CASCADE
 );
 
 CREATE TABLE Practice_Session (
     session_id INT PRIMARY KEY,
     practice_type VARCHAR(50),
-    FOREIGN KEY (session_id) REFERENCES Session(session_id)
+    FOREIGN KEY (session_id) REFERENCES Session(session_id)  ON DELETE CASCADE
 );
 CREATE TABLE Booking_Member (
     booking_id INT AUTO_INCREMENT PRIMARY KEY,
     session_id INT NOT NULL,
     member_id INT NOT NULL,
     booking_date DATE NOT NULL,
-    FOREIGN KEY (session_id) REFERENCES Session(session_id),
-    FOREIGN KEY (member_id) REFERENCES Member(user_id)
+    FOREIGN KEY (session_id) REFERENCES Session(session_id)  ON DELETE CASCADE,
+    FOREIGN KEY (member_id) REFERENCES Member(user_id)  ON DELETE CASCADE
 );
 
 CREATE TABLE Booking_NonMember (
@@ -142,8 +142,8 @@ CREATE TABLE Booking_NonMember (
     session_id INT NOT NULL,
     nonmember_id INT NOT NULL,
     booking_date DATE NOT NULL,
-    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id),
-    FOREIGN KEY (nonmember_id) REFERENCES NonMember(user_id)
+    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id)  ON DELETE CASCADE,
+    FOREIGN KEY (nonmember_id) REFERENCES NonMember(user_id)  ON DELETE CASCADE
 );
 
 CREATE TABLE Report (
@@ -152,7 +152,7 @@ CREATE TABLE Report (
     name VARCHAR(100),
     maxhour_instructor INT,
     minhour_instructor INT,
-    FOREIGN KEY (admin_id) REFERENCES Admin(user_id)
+    FOREIGN KEY (admin_id) REFERENCES Admin(user_id)  ON DELETE CASCADE
 );
 
 CREATE TABLE Personal_Report (
@@ -162,14 +162,14 @@ CREATE TABLE Personal_Report (
     avg_pool_time DECIMAL(5,2),
     sessions_attended INT,
     weekly_attendance INT,
-    FOREIGN KEY (user_id) REFERENCES Member(user_id)
+    FOREIGN KEY (user_id) REFERENCES Member(user_id)  ON DELETE CASCADE
 );
 CREATE TABLE Booked_Session (
     user_id INT,
     session_id INT,
     PRIMARY KEY (user_id, session_id),
-    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id),
-    FOREIGN KEY (session_id) REFERENCES Session(session_id)
+    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id)  ON DELETE CASCADE,
+    FOREIGN KEY (session_id) REFERENCES Session(session_id)  ON DELETE CASCADE
 );
 CREATE TABLE Comment (
     rating_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -178,8 +178,8 @@ CREATE TABLE Comment (
     rating INT,
     comment TEXT,
     rating_date DATE,
-    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id),
-    FOREIGN KEY (session_id) REFERENCES Session(session_id)
+    FOREIGN KEY (user_id) REFERENCES Swimmer(user_id)  ON DELETE CASCADE,
+    FOREIGN KEY (session_id) REFERENCES Session(session_id)  ON DELETE CASCADE
 );
 
 -- Insert into the User table
@@ -202,7 +202,6 @@ VALUES ('Olympic', 2.00, 50.00, 25.00, 100);
 INSERT INTO Lane (lane_id, pool_id)
 VALUES (1, 1);
 
-
 -- Step 1: Insert into the User table
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
 VALUES ('coachPass123', 'Alice', 'Smith', '0987654321', 'alice.smith@example.com', '1985-07-20', 'None', 'A+');
@@ -214,5 +213,4 @@ VALUES (2, 10, 'Morning Shift', '123 Coach Street');
 -- Step 3: Insert into the Coach table (using the user_id from the Pool_Staff table)
 INSERT INTO Coach (user_id, specialization)
 VALUES (2, 'Swimming Techniques');
-
 

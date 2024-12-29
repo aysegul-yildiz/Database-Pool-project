@@ -217,7 +217,15 @@ def create_class():
         coach_id = request.form['coach_id']
         start_time = request.form['start_time']
         end_time = request.form['end_time']
-        category_level = request.form.get('category_level', None)
+        pool_id = request.form['pool_id']
+        lane_id = request.form['lane_id']
+        price = request.form['price']   
+        capacity = request.form['capacity'] 
+        category_level = request.form.get( 'category_level', None)
+        focus_area = request.form.get('focus_area', None)   
+        min_age = request.form.get('min_age', None)
+        max_age = request.form.get('max_age', None)
+        gender_restriction = request.form.get('gender_restriction', None)
 
         cur = mysql.connection.cursor()
         
@@ -228,6 +236,12 @@ def create_class():
             flash("Invalid coach ID!", "danger")
             cur.close()
             return render_template('create_class.html')
+
+        # Validate pool and lane availability
+        cur.execute("""
+            SELECT * FROM Pool_Lane 
+            WHERE pool_id = %s AND lane_id = %s
+        """, (pool_id, lane_id))
 
         # Insert session
         try:
@@ -240,8 +254,8 @@ def create_class():
             # Insert educational session if needed
             if category_level:
                 cur.execute("""
-                    INSERT INTO Educational_Session (session_id, coach_id, category_level)
-                    VALUES (%s, %s, %s)
+                    INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
+                    VALUES (%s, %s, %s, %s)
                 """, (session_id, coach_id, category_level))
             mysql.connection.commit()
             flash("Class created successfully!", "success")
