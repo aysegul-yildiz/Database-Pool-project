@@ -132,6 +132,8 @@
             <th>Coach Name</th>
             <th>Pool Type</th>
             <th>Lane</th>
+            <th>Average Rating</th>
+            <th>Remainder Capacity</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -145,6 +147,8 @@
             <td>{{ session[4] }}</td>
             <td>{{ session[5] }}</td>
             <td>{{ session[6] }}</td>
+            <td>{{ session[8] if session[8] is not none else 'No Ratings Yet' }}</td>
+            <td>{{ session[9] }}</td>
             <td>
               {% if session[7] == 1 %}
               <button disabled>You Already Booked This Session</button>

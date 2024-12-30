@@ -68,7 +68,6 @@ def login():
 
     return render_template('login.html')
 
-
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     cur = None  # Initialize `cur` to ensure it is always defined
@@ -82,7 +81,7 @@ def register():
             password = request.form.get('password')
             date_of_birth = request.form.get('date_of_birth')
             medical_conditions = request.form.getlist('medical_conditions')  # Returns a list
-            medical_conditions_str = ", ".join(medical_conditions) 
+            medical_conditions_str = ", ".join(medical_conditions)
             blood_type = request.form.get('blood_type')
 
             # Swimmer-Specific Fields
@@ -125,8 +124,16 @@ def register():
             """, (user_id, start_date))
 
             mysql.connection.commit()
+
+            # Set session variables and redirect to dashboard
+            session['loggedin'] = True
+            session['userid'] = user_id
+            session['first_name'] = first_name
+            session['email'] = email
+            session['user_type'] = "Swimmer"
+
             flash("Registration successful!", "success")
-            return redirect(url_for('login'))
+            return redirect(url_for('swimmer_dashboard'))
 
         except Exception as e:
             mysql.connection.rollback()  # Rollback all changes on error
@@ -138,6 +145,7 @@ def register():
                 cur.close()
 
     return render_template('register.html')
+
 
 @app.route('/nonmember_dashboard', methods=['GET', 'POST'])
 def nonmember_dashboard():
@@ -520,6 +528,7 @@ def list_report():
     cur.close()
 
     return render_template('list_report.html', reports=reports)
+
 @app.route('/group_educational_sessions', methods=['GET', 'POST'])
 def group_educational_sessions():
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
@@ -527,48 +536,75 @@ def group_educational_sessions():
         return redirect(url_for('login'))
 
     swimmer_id = session.get('userid')
-    print(f"Swimmer ID: {swimmer_id}", flush=True)
-
     cur = mysql.connection.cursor()
 
     if request.method == 'POST':
         session_id = request.form.get('session_id')
         booking_date = datetime.today().date()
-        print(f"Attempting to book: Swimmer ID={swimmer_id}, Session ID={session_id}", flush=True)
 
-        # Check if already booked
+        # Get swimmer's proficiency
+        cur.execute("SELECT proficiency FROM Swimmer WHERE user_id = %s", (swimmer_id,))
+        swimmer_proficiency = cur.fetchone()
+        if not swimmer_proficiency:
+            flash("Swimmer information not found!", "danger")
+            cur.close()
+            return redirect(url_for('group_educational_sessions'))
+        swimmer_proficiency = swimmer_proficiency[0]
+
+        # Get session category level
         cur.execute("""
-            SELECT * FROM Booking_Member 
-            WHERE member_id = %s AND session_id = %s
-        """, (swimmer_id, session_id))
-        existing_booking = cur.fetchone()
+            SELECT es.category_level 
+            FROM Educational_Session es
+            WHERE es.session_id = %s
+        """, (session_id,))
+        session_category_level = cur.fetchone()
+        if not session_category_level:
+            flash("Session information not found!", "danger")
+            cur.close()
+            return redirect(url_for('group_educational_sessions'))
+        session_category_level = session_category_level[0]
 
-        if existing_booking:
-            flash("You have already booked this session!", "danger")
+        # Validate proficiency
+        if swimmer_proficiency != session_category_level:
+            flash("Your proficiency level does not match the session category!", "danger")
         else:
-            # Insert the booking
-            try:
-                cur.execute("""
-                    INSERT INTO Booking_Member (session_id, member_id, booking_date) 
-                    VALUES (%s, %s, %s)
-                """, (session_id, swimmer_id, booking_date))
-                mysql.connection.commit()
-                flash("Session booked successfully!", "success")
-            except Exception as e:
-                print(f"Error during booking: {e}", flush=True)
-                flash(f"Could not book the session: {e}", "danger")
+            # Check if already booked
+            cur.execute("""
+                SELECT * FROM Booking_Member 
+                WHERE member_id = %s AND session_id = %s
+            """, (swimmer_id, session_id))
+            existing_booking = cur.fetchone()
+
+            if existing_booking:
+                flash("You have already booked this session!", "danger")
+            else:
+                # Insert the booking
+                try:
+                    cur.execute("""
+                        INSERT INTO Booking_Member (session_id, member_id, booking_date) 
+                        VALUES (%s, %s, %s)
+                    """, (session_id, swimmer_id, booking_date))
+                    mysql.connection.commit()
+                    flash("Session booked successfully!", "success")
+                except Exception as e:
+                    mysql.connection.rollback()
+                    flash(f"Could not book the session: {e}", "danger")
 
         cur.close()
         return redirect(url_for('group_educational_sessions'))
 
-    # Fetch group educational sessions with booking status
+    # Fetch group educational sessions
     cur.execute("""
         SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
                p.pool_type, l.lane_id,
                EXISTS (
                    SELECT 1 FROM Booking_Member bm 
                    WHERE bm.session_id = gs.session_id AND bm.member_id = %s
-               ) AS is_booked
+               ) AS is_booked,
+               (SELECT AVG(c.rating) FROM Comment c WHERE c.session_id = gs.session_id) AS avg_rating,
+               gs.capacity - (
+                   SELECT COUNT(*) FROM Booking_Member bm WHERE bm.session_id = gs.session_id
+               ) AS remainder_capacity
         FROM Group_Session gs
         JOIN Educational_Session es ON gs.session_id = es.session_id
         JOIN Session s ON es.session_id = s.session_id
@@ -589,42 +625,75 @@ def private_educational_sessions():
         return redirect(url_for('login'))
 
     swimmer_id = session['userid']
+    cur = mysql.connection.cursor()
 
     if request.method == 'POST':
         session_id = request.form.get('session_id')
         booking_date = datetime.today().date()
 
-        cur = mysql.connection.cursor()
-        # Check if the session is already booked
-        cur.execute("""
-            SELECT * FROM Booking_Member 
-            WHERE session_id = %s
-        """, (session_id,))
-        existing_booking = cur.fetchone()
+        # Get swimmer's proficiency
+        cur.execute("SELECT proficiency FROM Swimmer WHERE user_id = %s", (swimmer_id,))
+        swimmer_proficiency = cur.fetchone()
+        if not swimmer_proficiency:
+            flash("Swimmer information not found!", "danger")
+            cur.close()
+            return redirect(url_for('private_educational_sessions'))
+        swimmer_proficiency = swimmer_proficiency[0]
 
-        if existing_booking:
-            flash("This session is already booked!", "danger")
+        # Get session category level
+        cur.execute("""
+            SELECT es.category_level 
+            FROM Educational_Session es
+            WHERE es.session_id = %s
+        """, (session_id,))
+        session_category_level = cur.fetchone()
+        if not session_category_level:
+            flash("Session information not found!", "danger")
+            cur.close()
+            return redirect(url_for('private_educational_sessions'))
+        session_category_level = session_category_level[0]
+
+        # Validate proficiency
+        if swimmer_proficiency != session_category_level:
+            flash("Your proficiency level does not match the session category!", "danger")
         else:
-            # Book the session for the swimmer
+            # Check if the session is already booked
             cur.execute("""
-                INSERT INTO Booking_Member (session_id, member_id, booking_date) 
-                VALUES (%s, %s, %s)
-            """, (session_id, swimmer_id, booking_date))
-            mysql.connection.commit()
-            flash("Session booked successfully!", "success")
+                SELECT * FROM Booking_Member 
+                WHERE session_id = %s
+            """, (session_id,))
+            existing_booking = cur.fetchone()
+
+            if existing_booking:
+                flash("This session is already booked!", "danger")
+            else:
+                # Book the session for the swimmer
+                try:
+                    cur.execute("""
+                        INSERT INTO Booking_Member (session_id, member_id, booking_date) 
+                        VALUES (%s, %s, %s)
+                    """, (session_id, swimmer_id, booking_date))
+                    mysql.connection.commit()
+                    flash("Session booked successfully!", "success")
+                except Exception as e:
+                    mysql.connection.rollback()
+                    flash(f"Could not book the session: {e}", "danger")
 
         cur.close()
         return redirect(url_for('private_educational_sessions'))
 
-    cur = mysql.connection.cursor()
-    # Fetch private sessions and their booking status
+    # Fetch private sessions with booking status, average ratings, and remainder capacity
     cur.execute("""
         SELECT ps.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
                p.pool_type, l.lane_id,
                EXISTS (
                    SELECT 1 FROM Booking_Member bm 
-                   WHERE bm.session_id = ps.session_id
-               ) AS is_booked
+                   WHERE bm.session_id = ps.session_id AND bm.member_id = %s
+               ) AS is_booked,
+               (SELECT AVG(c.rating) FROM Comment c WHERE c.session_id = ps.session_id) AS avg_rating,
+               1 - (
+                   SELECT COUNT(*) FROM Booking_Member bm WHERE bm.session_id = ps.session_id
+               ) AS remainder_capacity
         FROM Private_Session ps
         JOIN Educational_Session es ON ps.session_id = es.session_id
         JOIN Session s ON es.session_id = s.session_id
@@ -632,7 +701,7 @@ def private_educational_sessions():
         JOIN User u ON c.user_id = u.user_id
         JOIN Lane l ON ps.lane_id = l.lane_id AND ps.pool_id = l.pool_id
         JOIN Pool p ON l.pool_id = p.pool_id
-    """)
+    """, (swimmer_id,))
     private_sessions = cur.fetchall()
     cur.close()
 

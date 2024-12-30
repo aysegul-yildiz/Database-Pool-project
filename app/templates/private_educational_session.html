@@ -132,6 +132,8 @@
             <th>Coach Name</th>
             <th>Pool Type</th>
             <th>Lane</th>
+            <th>Average Rating</th>
+            <th>Remainder Capacity</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -145,12 +147,18 @@
             <td>{{ session[4] }}</td>
             <td>{{ session[5] }}</td>
             <td>{{ session[6] }}</td>
+            <td>{{ session[8] or 'No Ratings' }}</td>
+            <td>{{ session[9] }}</td>
             <td>
               {% if session[7] == 1 %}
               <button disabled>This Session is Already Booked</button>
               {% else %}
               <form method="post" action="/private_educational_sessions">
-                <input type="hidden" name="session_id" value="{{ session[0] }}" />
+                <input
+                  type="hidden"
+                  name="session_id"
+                  value="{{ session[0] }}"
+                />
                 <button type="submit">Book Session</button>
               </form>
               {% endif %}

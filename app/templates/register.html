@@ -83,15 +83,66 @@
       }
 
       form button {
-        background-color: #6c7ae0;
-        color: white;
+        background-color: #f8f9fa;
+        color: #333;
         font-weight: bold;
         cursor: pointer;
         transition: background-color 0.3s;
+        border: 1px solid #ccc;
       }
 
       form button:hover {
-        background-color: #5b68d6;
+        background-color: #e0e0e0;
+      }
+
+      .collapsible {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        background-color: #f8f9fa;
+        color: #333;
+        font-weight: bold;
+        padding: 0.6rem 1rem;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        margin-bottom: 1rem;
+        font-size: 1rem;
+        justify-content: space-between;
+      }
+
+      .collapsible:hover {
+        background-color: #e0e0e0;
+      }
+
+      .arrow {
+        font-size: 1rem;
+        transition: transform 0.3s;
+      }
+
+      .arrow.open {
+        transform: rotate(90deg);
+      }
+
+      .disease-container {
+        display: none;
+        margin-top: 0.5rem;
+        padding: 1rem;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        background-color: #fff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      .disease-container label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 0.5rem 0;
+        font-size: 1rem;
+      }
+
+      .disease-container input {
+        margin-left: 1rem;
       }
 
       footer {
@@ -110,7 +161,6 @@
       <h1>Register as a Swimmer</h1>
       <nav>
         <a href="/login">Login</a>
-        <a href="/">Home</a>
       </nav>
     </header>
 
@@ -135,14 +185,41 @@
         <label for="date_of_birth">Date of Birth:</label>
         <input type="date" id="date_of_birth" name="date_of_birth" required />
 
-        <label for="medical_conditions">Select Medical Conditions:</label>
+        <div class="collapsible" onclick="toggleDiseases()">
+          Select Medical Conditions
+          <span class="arrow">&gt;</span>
+        </div>
         <div class="disease-container">
-            <label><input type="checkbox" name="medical_conditions" value="Asthma" /> Asthma</label>
-            <label><input type="checkbox" name="medical_conditions" value="Diabetes" /> Diabetes</label>
-            <label><input type="checkbox" name="medical_conditions" value="Heart Disease" /> Heart Disease</label>
-            <label><input type="checkbox" name="medical_conditions" value="Allergies" /> Allergies</label>
-            <label><input type="checkbox" name="medical_conditions" value="Hypertension" /> Hypertension</label>
-            <label><input type="checkbox" name="medical_conditions" value="Epilepsy" /> Epilepsy</label>
+          <label
+            ><span>Asthma</span>
+            <input type="checkbox" name="medical_conditions" value="Asthma"
+          /></label>
+          <label
+            ><span>Diabetes</span>
+            <input type="checkbox" name="medical_conditions" value="Diabetes"
+          /></label>
+          <label
+            ><span>Heart Disease</span>
+            <input
+              type="checkbox"
+              name="medical_conditions"
+              value="Heart Disease"
+          /></label>
+          <label
+            ><span>Allergies</span>
+            <input type="checkbox" name="medical_conditions" value="Allergies"
+          /></label>
+          <label
+            ><span>Hypertension</span>
+            <input
+              type="checkbox"
+              name="medical_conditions"
+              value="Hypertension"
+          /></label>
+          <label
+            ><span>Epilepsy</span>
+            <input type="checkbox" name="medical_conditions" value="Epilepsy"
+          /></label>
         </div>
 
         <label for="blood_type">Blood Type:</label>
@@ -160,5 +237,15 @@
     </main>
 
     <footer>&copy; 2024 Pool Management System. All rights reserved.</footer>
+
+    <script>
+      function toggleDiseases() {
+        const container = document.querySelector(".disease-container");
+        const arrow = document.querySelector(".arrow");
+        const isVisible = container.style.display === "block";
+        container.style.display = isVisible ? "none" : "block";
+        arrow.classList.toggle("open", !isVisible);
+      }
+    </script>
   </body>
 </html>
