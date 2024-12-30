@@ -68,7 +68,7 @@ def login():
 
     return render_template('login.html')
 
-    
+
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     cur = None  # Initialize `cur` to ensure it is always defined
@@ -88,6 +88,7 @@ def register():
             # Swimmer-Specific Fields
             proficiency = request.form.get('proficiency') or "Beginner"
             membership_type = "Standard"
+            access_level = "Basic"  # Default access level
             start_date = datetime.today().date()
 
             # Validate Required Fields
@@ -97,21 +98,27 @@ def register():
 
             cur = mysql.connection.cursor()
 
+            # Check for duplicate email
+            cur.execute("SELECT email FROM User WHERE email = %s", (email,))
+            if cur.fetchone():
+                flash("An account with this email already exists!", "danger")
+                return render_template('register.html')
+
             # Insert into User table
             cur.execute("""
                 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """, (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type))
+            """, (password, first_name, surname, phone, email, date_of_birth, medical_conditions_str, blood_type))
             user_id = cur.lastrowid
             mysql.connection.commit()  # Commit after User insertion
 
-            print(f"User created with ID: {user_id}", flush=True)
-
-            # Insert into Swimmer and Member tables
+            # Insert into Swimmer table
             cur.execute("""
-                INSERT INTO Swimmer (user_id, access_level, proficiency, membership_type)
+                INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
                 VALUES (%s, %s, %s, %s, %s)
-            """, (user_id, access_level, proficiency, membership_type))
+            """, (user_id, "Swimmer", access_level, proficiency, membership_type))
+
+            # Insert into Member table
             cur.execute("""
                 INSERT INTO Member (user_id, start_date, end_date)
                 VALUES (%s, %s, NULL)
