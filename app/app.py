@@ -150,47 +150,56 @@ def register():
 
 @app.route('/nonmember_dashboard', methods=['GET', 'POST'])
 def nonmember_dashboard():
+    cur = mysql.connection.cursor()
+
     if request.method == 'POST':
+        # Capture the session ID, name, and phone number from the form
         session_id = request.form.get('session_id')
-        nonmember_id = 0  # Replace this with a valid nonmember tracking mechanism
+        name = request.form.get('name')
+        phone = request.form.get('phone')
         booking_date = datetime.today().date()
 
-        cur = mysql.connection.cursor()
+        # Check if the phone number has already booked this session
         cur.execute("""
             SELECT * FROM Booking_NonMember 
-            WHERE nonmember_id = %s AND session_id = %s
-        """, (nonmember_id, session_id))
+            WHERE session_id = %s AND phone = %s
+        """, (session_id, phone))
         existing_booking = cur.fetchone()
 
         if existing_booking:
             flash("You have already booked this session!", "danger")
         else:
-            cur.execute("""
-                INSERT INTO Booking_NonMember (session_id, nonmember_id, booking_date) 
-                VALUES (%s, %s, %s)
-            """, (session_id, nonmember_id, booking_date))
-            mysql.connection.commit()
-            flash("Session booked successfully!", "success")
-        cur.close()
+            try:
+                # Insert booking into Booking_NonMember
+                cur.execute("""
+                    INSERT INTO Booking_NonMember (session_id, name, phone, booking_date) 
+                    VALUES (%s, %s, %s, %s)
+                """, (session_id, name, phone, booking_date))
+                mysql.connection.commit()
+                flash("Session booked successfully!", "success")
+            except Exception as e:
+                mysql.connection.rollback()
+                flash(f"Could not book the session: {e}", "danger")
+
         return redirect(url_for('nonmember_dashboard'))
 
-    cur = mysql.connection.cursor()
+    # Fetch all group educational sessions
     cur.execute("""
-        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
-               COALESCE(p.pool_type, '') AS pool_type, COALESCE(l.lane_id, '') AS lane_id
+        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, 
+               u.first_name AS coach_name, p.pool_type, l.lane_id, gs.capacity, 
+               (SELECT COUNT(*) FROM Booking_NonMember bn WHERE bn.session_id = gs.session_id) AS booked_count
         FROM Group_Session gs
         JOIN Educational_Session es ON gs.session_id = es.session_id
         JOIN Session s ON es.session_id = s.session_id
         JOIN Coach c ON es.coach_id = c.user_id
         JOIN User u ON c.user_id = u.user_id
-        LEFT JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
-        LEFT JOIN Pool p ON l.pool_id = p.pool_id;
+        JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        JOIN Pool p ON l.pool_id = p.pool_id;
     """)
     group_sessions = cur.fetchall()
     cur.close()
 
     return render_template('nonmember_dashboard.html', group_sessions=group_sessions)
-
 
 
 @app.route('/book_session', methods=['GET', 'POST'])

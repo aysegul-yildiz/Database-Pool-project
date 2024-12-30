@@ -140,11 +140,13 @@ CREATE TABLE Booking_Member (
 CREATE TABLE Booking_NonMember (
     booking_id INT AUTO_INCREMENT PRIMARY KEY,
     session_id INT NOT NULL,
-    nonmember_id INT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
     booking_date DATE NOT NULL,
-    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id)  ON DELETE CASCADE,
-    FOREIGN KEY (nonmember_id) REFERENCES NonMember(user_id)  ON DELETE CASCADE
+    FOREIGN KEY (session_id) REFERENCES Educational_Session(session_id) ON DELETE CASCADE,
+    UNIQUE (session_id, phone) -- Enforce uniqueness for phone per session
 );
+
 
 CREATE TABLE Report (
     report_id INT AUTO_INCREMENT PRIMARY KEY,

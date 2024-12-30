@@ -4,15 +4,101 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nonmember Dashboard</title>
-    <link rel="stylesheet" href="/static/style.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+    />
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #fefefe;
+        color: #333;
+      }
+
+      header {
+        background-color: #d7e3fc;
+        color: #444;
+        padding: 1rem 2rem;
+        text-align: center;
+        border-bottom: 2px solid #c3daf7;
+      }
+
+      main {
+        padding: 2rem;
+        max-width: 900px;
+        margin: 2rem auto;
+        background-color: #f8f9fa;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 2rem;
+      }
+
+      table th,
+      table td {
+        border: 1px solid #ddd;
+        padding: 0.8rem;
+        text-align: left;
+      }
+
+      table th {
+        background-color: #d7e3fc;
+        color: #333;
+        font-weight: bold;
+      }
+
+      table tbody tr:nth-child(even) {
+        background-color: #f9f9f9;
+      }
+
+      table tbody tr:hover {
+        background-color: #f1f1f1;
+      }
+
+      button {
+        background-color: #6c7ae0;
+        color: white;
+        border: none;
+        padding: 0.45rem 0.9rem;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        background-color: #ccc;
+        cursor: not-allowed;
+      }
+
+      button:hover:not(:disabled) {
+        background-color: #5a68d8;
+      }
+
+      form {
+        display: flex;
+        flex-direction: column;
+      }
+
+      input[type="text"],
+      input[type="tel"] {
+        padding: 0.6rem;
+        margin-bottom: 0.8rem;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        width: 100%;
+      }
+    </style>
   </head>
   <body>
     <header>
-      <h1>Welcome to the Nonmember Dashboard</h1>
-      <a href="/register">Register to Book Private or Practice Sessions</a>
+      <h1>Group Educational Sessions</h1>
     </header>
     <main>
-      <h2>Book Group Educational Sessions</h2>
       <table>
         <thead>
           <tr>
@@ -20,7 +106,10 @@
             <th>Category Level</th>
             <th>Start Time</th>
             <th>End Time</th>
-            <th>Coach Name</th>
+            <th>Coach</th>
+            <th>Pool</th>
+            <th>Lane</th>
+            <th>Availability</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -32,15 +121,34 @@
             <td>{{ session[2] }}</td>
             <td>{{ session[3] }}</td>
             <td>{{ session[4] }}</td>
+            <td>{{ session[5] }}</td>
+            <td>{{ session[6] }}</td>
+            <td>{{ session[7] - session[8] }} slots left</td>
             <td>
-              <form method="post" action="/nonmember_dashboard">
+              {% if session[7] - session[8] <= 0 %}
+              <button disabled>Fully Booked</button>
+              {% else %}
+              <form method="POST" action="/nonmember_dashboard">
                 <input
                   type="hidden"
                   name="session_id"
                   value="{{ session[0] }}"
                 />
-                <button type="submit">Book</button>
+                <input
+                  type="text"
+                  name="name"
+                  placeholder="Your Name"
+                  required
+                />
+                <input
+                  type="tel"
+                  name="phone"
+                  placeholder="Your Phone"
+                  required
+                />
+                <button type="submit">Book Slot</button>
               </form>
+              {% endif %}
             </td>
           </tr>
           {% endfor %}
