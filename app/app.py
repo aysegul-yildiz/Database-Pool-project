@@ -398,53 +398,23 @@ def list_report():
     cur.close()
 
     return render_template('list_report.html', reports=reports)
-
 @app.route('/group_educational_sessions', methods=['GET', 'POST'])
 def group_educational_sessions():
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
         flash("Unauthorized access!", "danger")
         return redirect(url_for('login'))
-    
+
     swimmer_id = session.get('userid')
     print(f"Swimmer ID: {swimmer_id}", flush=True)
 
     cur = mysql.connection.cursor()
 
-    # Debug query execution
-    try:
-        cur.execute("""
-            SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
-                   p.pool_type, l.lane_id
-            FROM Group_Session gs
-            JOIN Educational_Session es ON gs.session_id = es.session_id
-            JOIN Session s ON es.session_id = s.session_id
-            JOIN Coach c ON es.coach_id = c.user_id
-            JOIN User u ON c.user_id = u.user_id
-            JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
-            JOIN Pool p ON l.pool_id = p.pool_id
-        """)
-        group_sessions = cur.fetchall()
-        print(f"Group Sessions: {group_sessions}", flush=True)
-    except Exception as e:
-        print(f"Error fetching group sessions: {e}", flush=True)
-        group_sessions = []
-
-    cur.close()
-    return render_template('group_educational_session.html', group_sessions=group_sessions)
-
-
-@app.route('/private_educational_sessions', methods=['GET', 'POST'])
-def private_educational_sessions():
-    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
-        flash("Unauthorized access!", "danger")
-        return redirect(url_for('login'))
-
     if request.method == 'POST':
         session_id = request.form.get('session_id')
-        swimmer_id = session['userid']
         booking_date = datetime.today().date()
+        print(f"Attempting to book: Swimmer ID={swimmer_id}, Session ID={session_id}", flush=True)
 
-        cur = mysql.connection.cursor()
+        # Check if already booked
         cur.execute("""
             SELECT * FROM Booking_Member 
             WHERE member_id = %s AND session_id = %s
@@ -454,19 +424,85 @@ def private_educational_sessions():
         if existing_booking:
             flash("You have already booked this session!", "danger")
         else:
+            # Insert the booking
+            try:
+                cur.execute("""
+                    INSERT INTO Booking_Member (session_id, member_id, booking_date) 
+                    VALUES (%s, %s, %s)
+                """, (session_id, swimmer_id, booking_date))
+                mysql.connection.commit()
+                flash("Session booked successfully!", "success")
+            except Exception as e:
+                print(f"Error during booking: {e}", flush=True)
+                flash(f"Could not book the session: {e}", "danger")
+
+        cur.close()
+        return redirect(url_for('group_educational_sessions'))
+
+    # Fetch group educational sessions with booking status
+    cur.execute("""
+        SELECT gs.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
+               p.pool_type, l.lane_id,
+               EXISTS (
+                   SELECT 1 FROM Booking_Member bm 
+                   WHERE bm.session_id = gs.session_id AND bm.member_id = %s
+               ) AS is_booked
+        FROM Group_Session gs
+        JOIN Educational_Session es ON gs.session_id = es.session_id
+        JOIN Session s ON es.session_id = s.session_id
+        JOIN Coach c ON es.coach_id = c.user_id
+        JOIN User u ON c.user_id = u.user_id
+        JOIN Lane l ON s.lane_id = l.lane_id AND s.pool_id = l.pool_id
+        JOIN Pool p ON l.pool_id = p.pool_id
+    """, (swimmer_id,))
+    group_sessions = cur.fetchall()
+    cur.close()
+
+    return render_template('group_educational_session.html', group_sessions=group_sessions)
+
+@app.route('/private_educational_sessions', methods=['GET', 'POST'])
+def private_educational_sessions():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    swimmer_id = session['userid']
+
+    if request.method == 'POST':
+        session_id = request.form.get('session_id')
+        booking_date = datetime.today().date()
+
+        cur = mysql.connection.cursor()
+        # Check if the session is already booked
+        cur.execute("""
+            SELECT * FROM Booking_Member 
+            WHERE session_id = %s
+        """, (session_id,))
+        existing_booking = cur.fetchone()
+
+        if existing_booking:
+            flash("This session is already booked!", "danger")
+        else:
+            # Book the session for the swimmer
             cur.execute("""
                 INSERT INTO Booking_Member (session_id, member_id, booking_date) 
                 VALUES (%s, %s, %s)
             """, (session_id, swimmer_id, booking_date))
             mysql.connection.commit()
             flash("Session booked successfully!", "success")
+
         cur.close()
         return redirect(url_for('private_educational_sessions'))
 
     cur = mysql.connection.cursor()
+    # Fetch private sessions and their booking status
     cur.execute("""
         SELECT ps.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
-               p.pool_type, l.lane_id
+               p.pool_type, l.lane_id,
+               EXISTS (
+                   SELECT 1 FROM Booking_Member bm 
+                   WHERE bm.session_id = ps.session_id
+               ) AS is_booked
         FROM Private_Session ps
         JOIN Educational_Session es ON ps.session_id = es.session_id
         JOIN Session s ON es.session_id = s.session_id
@@ -478,8 +514,7 @@ def private_educational_sessions():
     private_sessions = cur.fetchall()
     cur.close()
 
-    return render_template('private_educational_session.html', Private_session=private_sessions)
-
+    return render_template('private_educational_session.html', private_sessions=private_sessions)
 
 
 @app.route('/coach_dashboard')
