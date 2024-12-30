@@ -1,15 +1,120 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Admin Dashboard</title>
-</head>
-<body>
-    <h1>Welcome, {{ session['first_name'] }}</h1>
-    <p>This is the Admin Dashboard.</p>
-    <a href="{{ url_for('create_report') }}">Create Report</a><br>
-    <a href="{{ url_for('list_report') }}">View All Reports</a>
-    <a href="{{ url_for('logout') }}">Logout</a>
-</body>
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #fefefe;
+        color: #333;
+      }
+
+      header {
+        background-color: #d7e3fc;
+        color: #444;
+        padding: 1rem 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid #c3daf7;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 1.8rem;
+      }
+
+      nav a {
+        margin-left: 1rem;
+        color: #444;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.9rem;
+        border-bottom: 2px solid transparent;
+        transition: all 0.3s ease;
+      }
+
+      nav a:hover {
+        border-bottom: 2px solid #888;
+      }
+
+      main {
+        padding: 2rem;
+        max-width: 900px;
+        margin: 2rem auto;
+        background-color: #f8f9fa;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      .action-links a {
+        display: block;
+        margin: 1rem 0;
+        color: #6c7ae0;
+        text-decoration: none;
+        font-weight: bold;
+        font-size: 1.1rem;
+        padding: 0.5rem 1rem;
+        background-color: #eef2ff;
+        border-radius: 5px;
+        transition: background-color 0.3s ease, color 0.3s ease;
+      }
+
+      .action-links a:hover {
+        background-color: #d7e3fc;
+        color: #444;
+      }
+
+      footer {
+        text-align: center;
+        padding: 1rem;
+        background-color: #d7e3fc;
+        color: #444;
+        font-size: 0.85rem;
+        margin-top: 2rem;
+        border-top: 2px solid #c3daf7;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Welcome, {{ session['first_name'] }}</h1>
+      <nav>
+        <a href="{{ url_for('create_report') }}">Create Report</a>
+        <a href="{{ url_for('list_report') }}">View Reports</a>
+        <a href="{{ url_for('register_lifeguard') }}">Register Lifeguard</a>
+        <a href="{{ url_for('register_coach') }}">Register Coach</a>
+        <a href="{{ url_for('logout') }}">Logout</a>
+      </nav>
+    </header>
+
+    <main>
+      <h3>Admin Dashboard</h3>
+      <p>This is the admin dashboard where you can manage reports and users.</p>
+      <div class="action-links">
+        <a href="{{ url_for('create_report') }}"
+          ><i class="fas fa-file-alt"></i> Create Report</a
+        >
+        <a href="{{ url_for('list_report') }}"
+          ><i class="fas fa-list"></i> View All Reports</a
+        >
+        <a href="{{ url_for('register_lifeguard') }}"
+          ><i class="fas fa-user-plus"></i> Register Lifeguard</a
+        >
+        <a href="{{ url_for('register_coach') }}"
+          ><i class="fas fa-user-plus"></i> Register Coach</a
+        >
+      </div>
+    </main>
+
+    <footer>&copy; 2024 Pool Management System. All rights reserved.</footer>
+  </body>
 </html>

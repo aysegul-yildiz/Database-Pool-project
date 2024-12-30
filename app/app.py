@@ -68,31 +68,30 @@ def login():
 
     return render_template('login.html')
 
+    
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     cur = None  # Initialize `cur` to ensure it is always defined
     if request.method == 'POST':
         try:
-            # Common Fields
+            # Common Fields for Swimmer Registration
             first_name = request.form.get('first_name')
             surname = request.form.get('surname')
             phone = request.form.get('phone')
             email = request.form.get('email')
             password = request.form.get('password')
             date_of_birth = request.form.get('date_of_birth')
-            medical_conditions = request.form.get('medical_conditions')
+            medical_conditions = request.form.getlist('medical_conditions')  # Returns a list
+            medical_conditions_str = ", ".join(medical_conditions) 
             blood_type = request.form.get('blood_type')
-            user_type = request.form.get('user_type')
 
-            # Role-Specific Fields
+            # Swimmer-Specific Fields
             proficiency = request.form.get('proficiency') or "Beginner"
-            role = request.form.get('role') or "Recreational"
-            access_level = request.form.get('access_level') or "General"
-            membership_type = request.form.get('membership_type') or "Standard"
+            membership_type = "Standard"
             start_date = datetime.today().date()
 
             # Validate Required Fields
-            if not all([first_name, surname, phone, email, password, user_type]):
+            if not all([first_name, surname, phone, email, password]):
                 flash("Please fill in all required fields!", "danger")
                 return render_template('register.html')
 
@@ -108,30 +107,15 @@ def register():
 
             print(f"User created with ID: {user_id}", flush=True)
 
-            # Role-Specific Insertions
-            if user_type == 'Admin':
-                cur.execute("INSERT INTO Admin (user_id, admin_password) VALUES (%s, %s)", (user_id, password))
-            elif user_type == 'Swimmer':
-                cur.execute("""
-                    INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
-                    VALUES (%s, %s, %s, %s, %s)
-                """, (user_id, role, access_level, proficiency, membership_type))
-                cur.execute("""
-                    INSERT INTO Member (user_id, start_date, end_date)
-                    VALUES (%s, %s, NULL)
-                """, (user_id, start_date))
-            elif user_type == 'Lifeguard':
-                cur.execute("""
-                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
-                    VALUES (%s, 0, 'Unassigned', 'Unknown')
-                """, (user_id,))
-                cur.execute("INSERT INTO Lifeguard (user_id, certification_level) VALUES (%s, %s)", (user_id, "Level 1"))
-            elif user_type == 'Coach':
-                cur.execute("""
-                    INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
-                    VALUES (%s, 0, 'Unassigned', 'Unknown')
-                """, (user_id,))
-                cur.execute("INSERT INTO Coach (user_id, specialization) VALUES (%s, %s)", (user_id, "General"))
+            # Insert into Swimmer and Member tables
+            cur.execute("""
+                INSERT INTO Swimmer (user_id, access_level, proficiency, membership_type)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (user_id, access_level, proficiency, membership_type))
+            cur.execute("""
+                INSERT INTO Member (user_id, start_date, end_date)
+                VALUES (%s, %s, NULL)
+            """, (user_id, start_date))
 
             mysql.connection.commit()
             flash("Registration successful!", "success")
@@ -301,6 +285,110 @@ def admin_dashboard():
         return redirect(url_for('login'))
     return render_template('admin_dashboard.html')
 
+@app.route('/admin/register_lifeguard', methods=['GET', 'POST'])
+def register_lifeguard():
+    if 'loggedin' not in session or session.get('user_type') != 'Admin':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+    
+    if request.method == 'POST':
+        try:
+            first_name = request.form.get('first_name')
+            surname = request.form.get('surname')
+            phone = request.form.get('phone')
+            email = request.form.get('email')
+            password = request.form.get('password')
+            certification_level = request.form.get('certification_level')
+            date_of_birth = request.form.get('date_of_birth')
+            address = request.form.get('address') or "Unknown"
+            shift_schedule = request.form.get('shift_schedule') or "Unassigned"
+
+            if not all([first_name, surname, phone, email, password, certification_level]):
+                flash("All fields are required!", "danger")
+                return render_template('register_lifeguard.html')
+
+            cur = mysql.connection.cursor()
+            # Insert into User table
+            cur.execute("""
+                INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+                VALUES (%s, %s, %s, %s, %s, %s, NULL, NULL)
+            """, (password, first_name, surname, phone, email, date_of_birth))
+            user_id = cur.lastrowid
+
+            # Insert into Pool_Staff table
+            cur.execute("""
+                INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
+                VALUES (%s, %s, %s, %s)
+            """, (user_id, 0, shift_schedule, address))
+
+            # Insert into Lifeguard table
+            cur.execute("""
+                INSERT INTO Lifeguard (user_id, certification_level)
+                VALUES (%s, %s)
+            """, (user_id, certification_level))
+            mysql.connection.commit()
+            flash("Lifeguard registered successfully!", "success")
+            return redirect(url_for('admin_dashboard'))
+        except Exception as e:
+            mysql.connection.rollback()
+            flash(f"Error: {e}", "danger")
+        finally:
+            cur.close()
+    
+    return render_template('register_lifeguard.html')
+
+@app.route('/admin/register_coach', methods=['GET', 'POST'])
+def register_coach():
+    if 'loggedin' not in session or session.get('user_type') != 'Admin':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+    
+    if request.method == 'POST':
+        try:
+            first_name = request.form.get('first_name')
+            surname = request.form.get('surname')
+            phone = request.form.get('phone')
+            email = request.form.get('email')
+            password = request.form.get('password')
+            specialization = request.form.get('specialization')
+            date_of_birth = request.form.get('date_of_birth')
+            address = request.form.get('address') or "Unknown"
+            shift_schedule = request.form.get('shift_schedule') or "Unassigned"
+
+            if not all([first_name, surname, phone, email, password, specialization]):
+                flash("All fields are required!", "danger")
+                return render_template('register_coach.html')
+
+            cur = mysql.connection.cursor()
+            # Insert into User table
+            cur.execute("""
+                INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+                VALUES (%s, %s, %s, %s, %s, %s, NULL, NULL)
+            """, (password, first_name, surname, phone, email, date_of_birth))
+            user_id = cur.lastrowid
+
+            # Insert into Pool_Staff table
+            cur.execute("""
+                INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
+                VALUES (%s, %s, %s, %s)
+            """, (user_id, 0, shift_schedule, address))
+
+            # Insert into Coach table
+            cur.execute("""
+                INSERT INTO Coach (user_id, specialization)
+                VALUES (%s, %s)
+            """, (user_id, specialization))
+            mysql.connection.commit()
+            flash("Coach registered successfully!", "success")
+            return redirect(url_for('admin_dashboard'))
+        except Exception as e:
+            mysql.connection.rollback()
+            flash(f"Error: {e}", "danger")
+        finally:
+            cur.close()
+
+    return render_template('register_coach.html')
+
  # ---------------------ADMIN CREATE REPORT----------------
 @app.route('/admin/create_report', methods=['GET', 'POST'])
 def create_report():
@@ -310,86 +398,104 @@ def create_report():
 
     if request.method == 'POST':
         cur = mysql.connection.cursor()
-        
-        # 1. Calculate rush_hours
-        cur.execute("""
-            SELECT HOUR(start_time) AS hour_of_day, COUNT(*) AS session_count
-            FROM Session
-            GROUP BY HOUR(start_time)
-            ORDER BY session_count DESC
-            LIMIT 1
-        """)
-        rush = cur.fetchone()
-        rush_hours = rush[0] if rush else None
 
-        # 2. maxhour_instructor
-        cur.execute("""
-            SELECT E.coach_id, SUM(TIMESTAMPDIFF(HOUR, S.start_time, S.end_time)) AS total_hours
-            FROM Educational_Session E
-            JOIN Session S ON E.session_id = S.session_id
-            GROUP BY E.coach_id
-            ORDER BY total_hours DESC
-            LIMIT 1
-        """)
-        max_inst = cur.fetchone()
-        maxhour_instructor = max_inst[0] if max_inst else None
+        try:
+            # 1. Calculate rush_hours (time slot with the most bookings)
+            cur.execute("""
+                SELECT HOUR(start_time) AS hour_of_day, COUNT(*) AS booking_count
+                FROM Session S
+                JOIN Booking_Member BM ON S.session_id = BM.session_id
+                GROUP BY HOUR(start_time)
+                ORDER BY booking_count DESC
+                LIMIT 1
+            """)
+            rush = cur.fetchone()
+            rush_hours = rush[0] if rush else None
 
-        # 3. minhour_instructor
-        cur.execute("""
-            SELECT E.coach_id, SUM(TIMESTAMPDIFF(HOUR, S.start_time, S.end_time)) AS total_hours
-            FROM Educational_Session E
-            JOIN Session S ON E.session_id = S.session_id
-            GROUP BY E.coach_id
-            ORDER BY total_hours ASC
-            LIMIT 1
-        """)
-        min_inst = cur.fetchone()
-        minhour_instructor = min_inst[0] if min_inst else None
+            # 2. maxhour_instructor (coach with the most booked hours, by name)
+            cur.execute("""
+                SELECT CONCAT(U.first_name, ' ', U.surname) AS coach_name,
+                       SUM(TIMESTAMPDIFF(HOUR, S.start_time, S.end_time)) AS total_hours
+                FROM Educational_Session E
+                JOIN Session S ON E.session_id = S.session_id
+                JOIN Booking_Member BM ON S.session_id = BM.session_id
+                JOIN User U ON E.coach_id = U.user_id
+                GROUP BY E.coach_id
+                ORDER BY total_hours DESC
+                LIMIT 1
+            """)
+            max_inst = cur.fetchone()
+            maxhour_instructor_name = max_inst[0] if max_inst else None
 
-        # 4. maxhour_swimmer
-        cur.execute("""
-            SELECT B.user_id, SUM(TIMESTAMPDIFF(HOUR, S.start_time, S.end_time)) AS total_hours
-            FROM Booked_Session B
-            JOIN Session S ON B.session_id = S.session_id
-            GROUP BY B.user_id
-            ORDER BY total_hours DESC
-            LIMIT 1
-        """)
-        max_swim = cur.fetchone()
-        maxhour_swimmer = max_swim[0] if max_swim else None
+            # 3. minhour_instructor (coach with the least booked hours, by name)
+            cur.execute("""
+                SELECT CONCAT(U.first_name, ' ', U.surname) AS coach_name,
+                       SUM(TIMESTAMPDIFF(HOUR, S.start_time, S.end_time)) AS total_hours
+                FROM Educational_Session E
+                JOIN Session S ON E.session_id = S.session_id
+                JOIN Booking_Member BM ON S.session_id = BM.session_id
+                JOIN User U ON E.coach_id = U.user_id
+                GROUP BY E.coach_id
+                ORDER BY total_hours ASC
+                LIMIT 1
+            """)
+            min_inst = cur.fetchone()
+            minhour_instructor_name = min_inst[0] if min_inst else None
 
-        # 5. new_members (optional)
-        cur.execute("""
-            SELECT COUNT(*) FROM Member
-            WHERE start_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
-        """)
-        new_members = cur.fetchone()[0]
+            # 4. maxhour_swimmer (swimmer with the most booked hours, by name)
+            cur.execute("""
+                SELECT CONCAT(U.first_name, ' ', U.surname) AS swimmer_name,
+                       SUM(TIMESTAMPDIFF(HOUR, S.start_time, S.end_time)) AS total_hours
+                FROM Booking_Member BM
+                JOIN Session S ON BM.session_id = S.session_id
+                JOIN User U ON BM.member_id = U.user_id
+                GROUP BY BM.member_id
+                ORDER BY total_hours DESC
+                LIMIT 1
+            """)
+            max_swim = cur.fetchone()
+            maxhour_swimmer_name = max_swim[0] if max_swim else None
 
-        # Insert into report table
-        admin_id = session['userid']
-        report_name = request.form.get('report_name') or "Monthly Report"
+            # 5. new_members (number of new members in the last 30 days)
+            cur.execute("""
+                SELECT COUNT(*) FROM Member
+                WHERE start_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+            """)
+            new_members = cur.fetchone()[0]
 
-        cur.execute("""
-            INSERT INTO Report (admin_id, name, maxhour_instructor, minhour_instructor, rush_hours, maxhour_swimmer, new_members)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-        """, (admin_id, report_name, maxhour_instructor, minhour_instructor, rush_hours, maxhour_swimmer, new_members))
-        
-        report_id = cur.lastrowid  # Get the ID of the newly created report
+            # Insert into the Report table
+            admin_id = session['userid']
+            report_name = request.form.get('report_name') or "Monthly Report"
 
-        mysql.connection.commit()
+            cur.execute("""
+                INSERT INTO Report (admin_id, name, maxhour_instructor_name, minhour_instructor_name, 
+                                    rush_hours, maxhour_swimmer_name, new_members)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """, (admin_id, report_name, maxhour_instructor_name, minhour_instructor_name,
+                  rush_hours, maxhour_swimmer_name, new_members))
+            
+            mysql.connection.commit()
 
-        # Fetch the newly created report
-        cur.execute("""
-            SELECT report_id, name, rush_hours, maxhour_instructor, minhour_instructor, maxhour_swimmer, new_members
-            FROM Report
-            WHERE report_id = %s
-        """, (report_id,))
-        created_report = cur.fetchone()
+            # Fetch the newly created report for confirmation
+            cur.execute("""
+                SELECT report_id, name, maxhour_instructor_name, minhour_instructor_name, 
+                       rush_hours, maxhour_swimmer_name, new_members
+                FROM Report
+                ORDER BY report_id DESC
+                LIMIT 1
+            """)
+            created_report = cur.fetchone()
 
-        cur.close()
+            cur.close()
 
-        # Render the report creation confirmation page with the created report
-        return render_template('created_report.html', report=created_report)
+            # Render the report creation confirmation page with the created report
+            return render_template('created_report.html', report=created_report)
+
+        except Exception as e:
+            mysql.connection.rollback()
+            flash(f"An error occurred: {str(e)}", "danger")
+        finally:
+            cur.close()
 
     return render_template('create_report.html')
 
@@ -402,7 +508,7 @@ def list_report():
         return redirect(url_for('login'))
 
     cur = mysql.connection.cursor()
-    cur.execute("SELECT report_id, name, rush_hours, maxhour_instructor, minhour_instructor, maxhour_swimmer, new_members FROM Report")
+    cur.execute("SELECT report_id, name, rush_hours, maxhour_instructor_name, minhour_instructor_name, maxhour_swimmer_name, new_members FROM Report")
     reports = cur.fetchall()
     cur.close()
 

@@ -1,91 +1,164 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Register Swimmer</title>
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+      rel="stylesheet"
+    />
     <style>
-        .hidden { display: none; }
+      /* General Styles */
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #fefefe;
+        color: #333;
+      }
+
+      header {
+        background-color: #d7e3fc;
+        color: #444;
+        padding: 1rem 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid #c3daf7;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 1.8rem;
+      }
+
+      nav a {
+        margin-left: 1rem;
+        color: #444;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.9rem;
+        border-bottom: 2px solid transparent;
+        transition: all 0.3s ease;
+      }
+
+      nav a:hover {
+        border-bottom: 2px solid #888;
+      }
+
+      main {
+        padding: 2rem;
+        max-width: 600px;
+        margin: 2rem auto;
+        background-color: #f8f9fa;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      h3 {
+        color: #6c7ae0;
+        margin-bottom: 1rem;
+        font-size: 1.4rem;
+        border-bottom: 1px solid #e0e0e0;
+        padding-bottom: 0.5rem;
+        text-align: center;
+      }
+
+      form label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: bold;
+      }
+
+      form input,
+      form select,
+      form button {
+        width: 100%;
+        padding: 0.6rem;
+        margin-bottom: 1rem;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        font-size: 1rem;
+      }
+
+      form button {
+        background-color: #6c7ae0;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+        transition: background-color 0.3s;
+      }
+
+      form button:hover {
+        background-color: #5b68d6;
+      }
+
+      footer {
+        text-align: center;
+        padding: 1rem;
+        background-color: #d7e3fc;
+        color: #444;
+        font-size: 0.85rem;
+        margin-top: 2rem;
+        border-top: 2px solid #c3daf7;
+      }
     </style>
-</head>
-<body class="bg-light">
-    <div class="container d-flex flex-column justify-content-center align-items-center vh-100">
-        <div class="card p-4 shadow" style="width: 100%; max-width: 500px;">
-            <h1 class="h4 text-center mb-3">Register</h1>
-            <form action="{{ url_for('register') }}" method="post">
-                <div class="mb-3">
-                    <label for="first_name" class="form-label">First Name</label>
-                    <input type="text" class="form-control" id="first_name" name="first_name" required>
-                </div>
-                <div class="mb-3">
-                    <label for="surname" class="form-label">Surname</label>
-                    <input type="text" class="form-control" id="surname" name="surname" required>
-                </div>
-                <div class="mb-3">
-                    <label for="phone" class="form-label">Phone</label>
-                    <input type="tel" class="form-control" id="phone" name="phone" required>
-                </div>
-                <div class="mb-3">
-                    <label for="email" class="form-label">Email</label>
-                    <input type="email" class="form-control" id="email" name="email" required>
-                </div>
-                <div class="mb-3">
-                    <label for="password" class="form-label">Password</label>
-                    <input type="password" class="form-control" id="password" name="password" required>
-                </div>
-                <div class="mb-3">
-                    <label for="user_type" class="form-label">User Type</label>
-                    <select class="form-select" id="user_type" name="user_type" required>
-                        <option value="">Select User Type</option>
-                        <option value="Admin">Admin</option>
-                        <option value="Swimmer">Swimmer</option>
-                        <option value="Lifeguard">Lifeguard</option>
-                        <option value="Coach">Coach</option>
-                    </select>
-                </div>
+  </head>
+  <body>
+    <header>
+      <h1>Register as a Swimmer</h1>
+      <nav>
+        <a href="/login">Login</a>
+        <a href="/">Home</a>
+      </nav>
+    </header>
 
-                <!-- Swimmer Specific Fields -->
-                <div id="swimmerFields" class="hidden">
-                    <div class="mb-3">
-                        <label for="proficiency" class="form-label">Proficiency</label>
-                        <input type="text" class="form-control" id="proficiency" name="proficiency">
-                    </div>
-                </div>
+    <main>
+      <h3>Swimmer Registration</h3>
+      <form method="post">
+        <label for="first_name">First Name:</label>
+        <input type="text" id="first_name" name="first_name" required />
 
-                <!-- Lifeguard Specific Fields -->
-                <div id="lifeguardFields" class="hidden">
-                    <div class="mb-3">
-                        <label for="certification_level" class="form-label">Certification Level</label>
-                        <input type="text" class="form-control" id="certification_level" name="certification_level">
-                    </div>
-                </div>
+        <label for="surname">Surname:</label>
+        <input type="text" id="surname" name="surname" required />
 
-                <!-- Coach Specific Fields -->
-                <div id="coachFields" class="hidden">
-                    <div class="mb-3">
-                        <label for="specialization" class="form-label">Specialization</label>
-                        <input type="text" class="form-control" id="specialization" name="specialization">
-                    </div>
-                </div>
+        <label for="phone">Phone:</label>
+        <input type="text" id="phone" name="phone" required />
 
-                <button type="submit" class="btn btn-primary w-100">Register</button>
-            </form>
+        <label for="email">Email:</label>
+        <input type="email" id="email" name="email" required />
+
+        <label for="password">Password:</label>
+        <input type="password" id="password" name="password" required />
+
+        <label for="date_of_birth">Date of Birth:</label>
+        <input type="date" id="date_of_birth" name="date_of_birth" required />
+
+        <label for="medical_conditions">Select Medical Conditions:</label>
+        <div class="disease-container">
+            <label><input type="checkbox" name="medical_conditions" value="Asthma" /> Asthma</label>
+            <label><input type="checkbox" name="medical_conditions" value="Diabetes" /> Diabetes</label>
+            <label><input type="checkbox" name="medical_conditions" value="Heart Disease" /> Heart Disease</label>
+            <label><input type="checkbox" name="medical_conditions" value="Allergies" /> Allergies</label>
+            <label><input type="checkbox" name="medical_conditions" value="Hypertension" /> Hypertension</label>
+            <label><input type="checkbox" name="medical_conditions" value="Epilepsy" /> Epilepsy</label>
         </div>
-    </div>
 
-    <script>
-        const userTypeSelect = document.getElementById('user_type');
-        const swimmerFields = document.getElementById('swimmerFields');
-        const lifeguardFields = document.getElementById('lifeguardFields');
-        const coachFields = document.getElementById('coachFields');
+        <label for="blood_type">Blood Type:</label>
+        <input type="text" id="blood_type" name="blood_type" />
 
-        userTypeSelect.addEventListener('change', () => {
-            const userType = userTypeSelect.value;
-            swimmerFields.classList.toggle('hidden', userType !== 'Swimmer');
-            lifeguardFields.classList.toggle('hidden', userType !== 'Lifeguard');
-            coachFields.classList.toggle('hidden', userType !== 'Coach');
-        });
-    </script>
-</body>
+        <label for="proficiency">Proficiency:</label>
+        <select id="proficiency" name="proficiency">
+          <option value="Beginner">Beginner</option>
+          <option value="Intermediate">Intermediate</option>
+          <option value="Advanced">Advanced</option>
+        </select>
+
+        <button type="submit">Register</button>
+      </form>
+    </main>
+
+    <footer>&copy; 2024 Pool Management System. All rights reserved.</footer>
+  </body>
 </html>

@@ -152,10 +152,10 @@ CREATE TABLE Report (
     report_id INT AUTO_INCREMENT PRIMARY KEY,
     admin_id INT,
     name VARCHAR(100),
-    maxhour_instructor INT,
-    minhour_instructor INT,
+    maxhour_instructor_name VARCHAR(255), -- Store instructor name
+    minhour_instructor_name VARCHAR(255), 
     rush_hours INT,             -- New column
-    maxhour_swimmer INT,        -- New column
+    maxhour_swimmer_name VARCHAR(255), 
     new_members INT,            -- New column
     FOREIGN KEY (admin_id) REFERENCES Admin(user_id) ON DELETE CASCADE
 );
