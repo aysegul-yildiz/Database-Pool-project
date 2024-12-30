@@ -1,10 +1,120 @@
 <!DOCTYPE html>
-<html>
-<head><title>All Reports</title></head>
-<body>
-    <h1>All Reports</h1>
-    <table border="1">
-        <tr>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>All Reports</title>
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #fefefe;
+        color: #333;
+      }
+
+      header {
+        background-color: #d7e3fc;
+        color: #444;
+        padding: 1rem 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid #c3daf7;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 1.8rem;
+      }
+
+      nav a {
+        margin-left: 1rem;
+        color: #444;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.9rem;
+        border-bottom: 2px solid transparent;
+        transition: all 0.3s ease;
+      }
+
+      nav a:hover {
+        border-bottom: 2px solid #888;
+      }
+
+      main {
+        padding: 2rem;
+        max-width: 900px;
+        margin: 2rem auto;
+        background-color: #f8f9fa;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      h3 {
+        color: #6c7ae0;
+        margin-bottom: 1rem;
+        font-size: 1.4rem;
+        border-bottom: 1px solid #e0e0e0;
+        padding-bottom: 0.5rem;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 2rem;
+      }
+
+      table th,
+      table td {
+        border: 1px solid #ddd;
+        padding: 0.8rem;
+        text-align: left;
+      }
+
+      table th {
+        background-color: #d7e3fc;
+        color: #333;
+        font-weight: bold;
+      }
+
+      table tbody tr:nth-child(even) {
+        background-color: #f9f9f9;
+      }
+
+      table tbody tr:hover {
+        background-color: #f1f1f1;
+      }
+
+      footer {
+        text-align: center;
+        padding: 1rem;
+        background-color: #d7e3fc;
+        color: #444;
+        font-size: 0.85rem;
+        margin-top: 2rem;
+        border-top: 2px solid #c3daf7;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>All Reports</h1>
+      <nav>
+        <a href="{{ url_for('create_report') }}">Create Report</a>
+        <a href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+      </nav>
+    </header>
+
+    <main>
+      <h3>Report List</h3>
+      <table>
+        <thead>
+          <tr>
             <th>Report ID</th>
             <th>Name</th>
             <th>Rush Hours</th>
@@ -12,9 +122,11 @@
             <th>Min Hour Instructor</th>
             <th>Max Hour Swimmer</th>
             <th>New Members (30 days)</th>
-        </tr>
-        {% for r in reports %}
-        <tr>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in reports %}
+          <tr>
             <td>{{ r[0] }}</td>
             <td>{{ r[1] }}</td>
             <td>{{ r[2] }}</td>
@@ -22,8 +134,12 @@
             <td>{{ r[4] }}</td>
             <td>{{ r[5] }}</td>
             <td>{{ r[6] }}</td>
-        </tr>
-        {% endfor %}
-    </table>
-</body>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </main>
+
+    <footer>&copy; 2024 Pool Management System. All rights reserved.</footer>
+  </body>
 </html>

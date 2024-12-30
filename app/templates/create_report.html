@@ -1,12 +1,142 @@
 <!DOCTYPE html>
-<html>
-<head><title>Create Report</title></head>
-<body>
-    <h1>Create Report</h1>
-    <form method="POST">
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Create Report</title>
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #fefefe;
+        color: #333;
+      }
+
+      header {
+        background-color: #d7e3fc;
+        color: #444;
+        padding: 1rem 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid #c3daf7;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 1.8rem;
+      }
+
+      nav a {
+        margin-left: 1rem;
+        color: #444;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.9rem;
+        border-bottom: 2px solid transparent;
+        transition: all 0.3s ease;
+      }
+
+      nav a:hover {
+        border-bottom: 2px solid #888;
+      }
+
+      main {
+        padding: 2rem;
+        max-width: 600px;
+        margin: 2rem auto;
+        background-color: #f8f9fa;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      h3 {
+        color: #6c7ae0;
+        margin-bottom: 1rem;
+        font-size: 1.4rem;
+        border-bottom: 1px solid #e0e0e0;
+        padding-bottom: 0.5rem;
+      }
+
+      form label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+      }
+
+      form input[type="text"] {
+        width: 100%;
+        padding: 0.5rem;
+        font-size: 1rem;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        margin-bottom: 1.5rem;
+        box-sizing: border-box;
+      }
+
+      form button {
+        background-color: #6c7ae0;
+        color: white;
+        border: none;
+        padding: 0.75rem 1.5rem;
+        border-radius: 5px;
+        font-size: 1rem;
+        cursor: pointer;
+        transition: background-color 0.3s ease, transform 0.2s ease;
+      }
+
+      form button:hover {
+        background-color: #5a6fc9;
+      }
+
+      form button:active {
+        transform: scale(0.98);
+      }
+
+      footer {
+        text-align: center;
+        padding: 1rem;
+        background-color: #d7e3fc;
+        color: #444;
+        font-size: 0.85rem;
+        margin-top: 2rem;
+        border-top: 2px solid #c3daf7;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Create Report</h1>
+      <nav>
+        <a href="{{ url_for('create_report') }}">Create Report</a>
+        <a href="{{ url_for('list_report') }}">View Reports</a>
+        <a href="{{ url_for('register_lifeguard') }}">Register Lifeguard</a>
+        <a href="{{ url_for('logout') }}">Logout</a>
+      </nav>
+    </header>
+
+    <main>
+      <h3>Create a New Report</h3>
+      <form method="POST">
         <label for="report_name">Report Name:</label>
-        <input type="text" name="report_name" placeholder="e.g. Monthly Analysis"/><br><br>
-        <button type="submit">Generate Report</button>
-    </form>
-</body>
+        <input
+          type="text"
+          name="report_name"
+          id="report_name"
+          placeholder="e.g. Monthly Analysis"
+          required
+        />
+        <button type="submit">
+          <i class="fas fa-file-alt"></i> Generate Report
+        </button>
+      </form>
+    </main>
+
+    <footer>&copy; 2024 Pool Management System. All rights reserved.</footer>
+  </body>
 </html>
