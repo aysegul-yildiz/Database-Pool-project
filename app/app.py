@@ -1,18 +1,46 @@
 
 import re  
-from flask import Flask, jsonify, render_template, request, redirect, url_for, flash,  session
+from flask import Flask, jsonify, render_template, request, redirect, url_for, flash, session
 from flask_mysqldb import MySQL
 from MySQLdb.cursors import DictCursor
-from datetime import datetime
+from datetime import datetime, timedelta
+from apscheduler.schedulers.background import BackgroundScheduler
+import atexit
+
 app = Flask(__name__)
 app.config.from_object('config.Config')
 mysql = MySQL(app)  
+
+app.secret_key = "your_secret_key"  # Replace this with a strong secret key
+app.permanent_session_lifetime = timedelta(minutes=5)  # Session timeout set to 30 minutes
+
+
+@app.before_request
+def session_management():
+    session.permanent = True  # Ensures session timeout works
+    if 'loggedin' in session:
+        session.modified = True  # Update session's last activity timestamp
+    else:
+        # Redirect to login if user tries to access a restricted page
+        if request.endpoint not in ['login', 'register', 'index', 'static']:
+            return redirect(url_for('login'))
 
 @app.route('/')
 def index():
     if 'loggedin' not in session:
         return redirect(url_for('login'))
-    return render_template('index.html')
+
+    user_type = session.get('user_type')
+    if user_type == 'Swimmer':
+        return redirect(url_for('swimmer_dashboard'))
+    elif user_type == 'Coach':
+        return redirect(url_for('coach_dashboard'))
+    elif user_type == 'Admin':
+        return redirect(url_for('admin_dashboard'))
+    else:
+        flash("Unknown user type. Please log in again.", "danger")
+        return redirect(url_for('login'))
+
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -853,6 +881,12 @@ def swimmer_dashboard():
     swimmer_id = session['userid']
     cur = mysql.connection.cursor()
 
+    # Fetch balance and membership status
+    cur.execute("SELECT current_balance, is_active FROM Balance WHERE swimmer_id = %s", (swimmer_id,))
+    balance_info = cur.fetchone()
+    current_balance = balance_info[0] if balance_info else 0
+    is_active = balance_info[1] if balance_info else False
+
     # Fetch past sessions with details and comment status
     cur.execute("""
     SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
@@ -899,11 +933,157 @@ def swimmer_dashboard():
             flash("Your comment has been saved!", "success")
 
         return redirect(url_for('swimmer_dashboard'))
+    
+    # Fetch unread notifications
+    cur.execute("""
+        SELECT message, notification_date 
+        FROM Notification 
+        WHERE user_id = %s AND is_read = FALSE
+    """, (swimmer_id,))
+    notifications = cur.fetchall()
+
+    # Mark notifications as read
+    cur.execute("UPDATE Notification SET is_read = TRUE WHERE user_id = %s", (swimmer_id,))
+    mysql.connection.commit()
 
     cur.close()
-    return render_template('swimmer_dashboard.html', past_sessions=past_sessions, future_sessions=future_sessions)
+    return render_template('swimmer_dashboard.html', 
+                           current_balance=current_balance, 
+                           past_sessions=past_sessions, 
+                           future_sessions=future_sessions, 
+                           notifications=notifications)
+
+######## PAYMENT FUNCTIONALITIES ####################
+# ------------------- BALANCE ROUTE ------------------
+@app.route('/balance', methods=['GET', 'POST'])
+def balance():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    swimmer_id = session['userid']
+    cur = mysql.connection.cursor()
+
+    if request.method == 'POST':
+        credit_card_number = request.form.get('credit_card_number')
+        expiration_date = request.form.get('expiration_date')
+        cvv = request.form.get('cvv')
+        amount = request.form.get('amount')
+
+        # Validation
+        if not credit_card_number or not re.match(r'^\d{16}$', credit_card_number):
+            flash("Invalid credit card number. Must be 16 digits.", "danger")
+        elif not expiration_date or not re.match(r'^(0[1-9]|1[0-2])\/\d{2}$', expiration_date):
+            flash("Invalid expiration date. Use MM/YY format.", "danger")
+        elif not cvv or not re.match(r'^\d{3}$', cvv):
+            flash("Invalid CVV. Must be 3 digits.", "danger")
+        elif not amount or float(amount) <= 0:
+            flash("Invalid amount.", "danger")
+        else:
+            try:
+                cur.execute("UPDATE Balance SET current_balance = current_balance + %s WHERE swimmer_id = %s", (amount, swimmer_id))
+                cur.execute("INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date) VALUES (%s, %s, 'Add Balance', NOW())", (swimmer_id, amount))
+                mysql.connection.commit()
+                flash("Payment successful! Balance updated.", "success")
+            except Exception as e:
+                mysql.connection.rollback()
+                flash("Error processing payment: " + str(e), "danger")
+
+    # Fetch current balance
+    cur.execute("SELECT current_balance FROM Balance WHERE swimmer_id = %s", (swimmer_id,))
+    balance = cur.fetchone()
+    current_balance = balance[0] if balance else 0
+
+    # Fetch transaction history
+    cur.execute("SELECT transaction_date, amount, transaction_type FROM Transaction WHERE swimmer_id = %s ORDER BY transaction_date DESC", (swimmer_id,))
+    transactions = cur.fetchall()
+
+    cur.close()
+    return render_template('balance.html', current_balance=current_balance, transactions=transactions)
 
 
+# ------------------ UTILITIES ----------------------
+def deduct_monthly_fee():
+    cur = mysql.connection.cursor()
+    try:
+        cur.execute("""
+            UPDATE Balance 
+            SET current_balance = current_balance - monthly_fee, 
+                last_payment_date = CURDATE(), 
+                grace_period_end = DATE_ADD(CURDATE(), INTERVAL 1 MONTH)
+            WHERE is_active = TRUE AND current_balance >= monthly_fee
+        """)
+        cur.execute("""
+            UPDATE Balance 
+            SET is_active = FALSE 
+            WHERE current_balance < monthly_fee AND grace_period_end < CURDATE()
+        """)
+        mysql.connection.commit()
+    except Exception as e:
+        print(f"Error during fee deduction: {e}")
+        cur.rollback()
+    finally:
+        cur.close()
+
+
+def check_and_notify_low_balance():
+    """Checks low balance and notifies users in one unified function."""
+    cur = mysql.connection.cursor()
+    try:
+        # Identify swimmers with low balance
+        cur.execute("""
+            SELECT swimmer_id, current_balance, monthly_fee 
+            FROM Balance 
+            WHERE current_balance < monthly_fee AND is_active = TRUE
+        """)
+        low_balance_users = cur.fetchall()
+
+        # Add notifications for each low-balance swimmer
+        for swimmer_id, current_balance, monthly_fee in low_balance_users:
+            cur.execute("""
+                INSERT INTO Notification (user_id, message, notification_date, is_read)
+                SELECT %s, 'Your balance is low. Please add funds to avoid membership deactivation.', NOW(), FALSE
+                WHERE NOT EXISTS (
+                    SELECT 1 
+                    FROM Notification 
+                    WHERE user_id = %s AND message LIKE 'Your balance is low%%' AND is_read = FALSE
+                )
+            """, (swimmer_id, swimmer_id))
+
+        mysql.connection.commit()
+    except Exception as e:
+        print(f"Error in check_and_notify_low_balance: {e}")
+        cur.rollback()
+    finally:
+        cur.close()
+
+
+def deactivate_memberships():
+    """Deactivates memberships if grace period has passed and balance is insufficient."""
+    cur = mysql.connection.cursor()
+    try:
+        # Deactivate memberships where the grace period has expired and balance is insufficient
+        cur.execute("""
+            UPDATE Balance 
+            SET is_active = FALSE 
+            WHERE grace_period_end < CURDATE() AND current_balance < monthly_fee
+        """)
+        mysql.connection.commit()
+        print("Memberships deactivated successfully.")
+    except Exception as e:
+        print(f"Error deactivating memberships: {e}")
+        cur.rollback()
+    finally:
+        cur.close()
+
+
+# ------------------ SCHEDULER ----------------------
+scheduler = BackgroundScheduler()
+scheduler.add_job(func=deduct_monthly_fee, trigger="interval", weeks=4)
+scheduler.add_job(func=check_and_notify_low_balance, trigger="interval", days=1)
+scheduler.add_job(func=deactivate_memberships, trigger="interval", days=1)
+scheduler.start()
+atexit.register(lambda: scheduler.shutdown())
 
 
 if __name__ == '__main__':
