@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Balance</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #fefefe;
+            color: #333;
+        }
+
+        header {
+            background-color: #d7e3fc;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #c3daf7;
+        }
+
+        header a {
+            color: #444;
+            text-decoration: none;
+            font-weight: bold;
+            margin-left: 1rem;
+        }
+
+        main {
+            padding: 2rem;
+            max-width: 800px;
+            margin: 2rem auto;
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .balance-display {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .balance-display h1 {
+            font-size: 2rem;
+            margin: 0;
+        }
+
+        .transactions {
+            margin-top: 2rem;
+        }
+
+        .transactions table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .transactions th, .transactions td {
+            padding: 1rem;
+            border: 1px solid #ddd;
+        }
+
+        .transactions th {
+            background-color: #d7e3fc;
+        }
+
+        .add-balance-form {
+            margin-top: 2rem;
+        }
+
+        .add-balance-form input {
+            width: calc(100% - 2rem);
+            margin-bottom: 1rem;
+            padding: 1rem;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        .add-balance-form button {
+            width: 100%;
+            padding: 1rem;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            font-size: 1.1rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Balance</h1>
+        <a href="/swimmer_dashboard">Back to Dashboard</a>
+    </header>
+    <main>
+        <div class="balance-display">
+            <h1>Current Balance: {{ current_balance }} TL</h1>
+        </div>
+
+        <div class="transactions">
+            <h2>Transaction History</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Amount</th>
+                        <th>Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for transaction in transactions %}
+                    <tr>
+                        <td>{{ transaction[0] }}</td> <!-- transaction_date -->
+                        <td>{{ transaction[1] }} TL</td> <!-- amount -->
+                        <td>{{ transaction[2] }}</td> <!-- transaction_type -->
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="add-balance-form">
+            <h2>Add Balance via Credit Card</h2>
+            <form method="POST">
+                <input type="text" name="credit_card_number" placeholder="Credit Card Number" required />
+                <input type="text" name="expiration_date" placeholder="Expiration Date (MM/YY)" required />
+                <input type="text" name="cvv" placeholder="CVV" required />
+                <input type="number" name="amount" placeholder="Amount (TL)" required />
+                <button type="submit">Add Balance</button>
+            </form>
+        </div>
+    </main>
+</body>
+</html>

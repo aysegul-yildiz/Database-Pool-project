@@ -1,0 +1,13 @@
+<div id="notifications">
+    {% if notifications %}
+        <div class="alert alert-warning">
+            <ul>
+                {% for notification in notifications %}
+                    <li>{{ notification[0] }} - {{ notification[1] }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% else %}
+        <p>No new notifications.</p>
+    {% endif %}
+</div>

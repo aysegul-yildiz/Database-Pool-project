@@ -1,17 +1,46 @@
 
 import re  
-from flask import Flask, jsonify, render_template, request, redirect, url_for, flash,  session
+from flask import Flask, jsonify, render_template, request, redirect, url_for, flash, session
 from flask_mysqldb import MySQL
-from datetime import datetime
+from MySQLdb.cursors import DictCursor
+from datetime import datetime, timedelta
+from apscheduler.schedulers.background import BackgroundScheduler
+import atexit
+
 app = Flask(__name__)
 app.config.from_object('config.Config')
 mysql = MySQL(app)  
+
+app.secret_key = "your_secret_key"  # Replace this with a strong secret key
+app.permanent_session_lifetime = timedelta(minutes=5)  # Session timeout set to 30 minutes
+
+
+@app.before_request
+def session_management():
+    session.permanent = True  # Ensures session timeout works
+    if 'loggedin' in session:
+        session.modified = True  # Update session's last activity timestamp
+    else:
+        # Redirect to login if user tries to access a restricted page
+        if request.endpoint not in ['login', 'register', 'index', 'static']:
+            return redirect(url_for('login'))
 
 @app.route('/')
 def index():
     if 'loggedin' not in session:
         return redirect(url_for('login'))
-    return render_template('index.html')
+
+    user_type = session.get('user_type')
+    if user_type == 'Swimmer':
+        return redirect(url_for('swimmer_dashboard'))
+    elif user_type == 'Coach':
+        return redirect(url_for('coach_dashboard'))
+    elif user_type == 'Admin':
+        return redirect(url_for('admin_dashboard'))
+    else:
+        flash("Unknown user type. Please log in again.", "danger")
+        return redirect(url_for('login'))
+
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -234,63 +263,146 @@ def book_session():
 
     return render_template('book_session.html', Session=Session)
 
+@app.route('/get_lanes/<int:pool_id>', methods=['GET'])
+def get_lanes(pool_id):
+    cur = mysql.connection.cursor()
+    try:
+        # Use a raw SQL query to fetch lanes based on the pool_id
+        query = f"SELECT lane_id, pool_id FROM Lane WHERE pool_id = {pool_id}"
+        cur.execute(query)
+        lanes = cur.fetchall()
+        
+        # Convert the result into a list of dictionaries for easier JSON serialization
+        lane_list = [{'lane_id': lane[0], 'pool_id': lane[1]} for lane in lanes]
+        return jsonify(lane_list)
+    except Exception as e:
+        return jsonify({'error': str(e)})
+    finally:
+        cur.close()
+
 @app.route('/create_class', methods=['GET', 'POST'])
 def create_class():
     if request.method == 'POST':
-        coach_id = request.form['coach_id']
-        start_time = request.form['start_time']
-        end_time = request.form['end_time']
-        pool_id = request.form['pool_id']
-        lane_id = request.form['lane_id']
-        price = request.form['price']   
-        capacity = request.form['capacity'] 
-        category_level = request.form.get( 'category_level', None)
-        focus_area = request.form.get('focus_area', None)   
-        min_age = request.form.get('min_age', None)
-        max_age = request.form.get('max_age', None)
-        gender_restriction = request.form.get('gender_restriction', None)
-
-        cur = mysql.connection.cursor()
-        
-        # Validate coach_id
-        cur.execute("SELECT * FROM Coach WHERE user_id = %s", (coach_id,))
-        coach = cur.fetchone()
-        if not coach:
-            flash("Invalid coach ID!", "danger")
-            cur.close()
-            return render_template('create_class.html')
-
-        # Validate pool and lane availability
-        cur.execute("""
-            SELECT * FROM Pool_Lane 
-            WHERE pool_id = %s AND lane_id = %s
-        """, (pool_id, lane_id))
-
-        # Insert session
         try:
+            # 1) Grab fields from form:
+            coach_id = request.form['coach_id']
+            start_time = request.form['start_time']
+            end_time = request.form['end_time']
+            pool_id = request.form['pool_id']
+            lane_id = request.form['lane_id']
+            price = request.form['price']    # <-- Not in schema, you may need to store it as "fee"
+            capacity = request.form['capacity'] 
+            category_level = request.form.get('category_level', None)
+            focus_area = request.form.get('focus_area', None)  
+            min_age = request.form.get('min_age', None)
+            max_age = request.form.get('max_age', None)
+            gender_restriction = request.form.get('gender_restriction', None)
+            
+            # NEW: session_type
+            session_type = request.form.get('session_type', None)  # 'group' or 'private'
+
+            # 2) Validate times and check coach
+            cur = mysql.connection.cursor(DictCursor)
+
+            # If using datetime-local in HTML, you get "YYYY-MM-DDTHH:MM". 
+            # Might need to transform to "YYYY-MM-DD HH:MM:SS" 
+            # e.g. start_time.replace("T", " ") if your date parsing complains.
+            # For example:
+            start_time_parsed = start_time.replace("T"," ")  # "2024-01-01 08:00"
+            end_time_parsed = end_time.replace("T"," ")
+
+            start_time_obj = datetime.strptime(start_time_parsed, "%Y-%m-%d %H:%M")
+            end_time_obj = datetime.strptime(end_time_parsed, "%Y-%m-%d %H:%M")
+
+            if start_time_obj >= end_time_obj:
+                flash("End time must be after start time!", "danger")
+                return render_template('create_class.html')
+
+            # Validate coach_id
+            cur.execute("SELECT * FROM Coach WHERE user_id = %s", (coach_id,))
+            coach = cur.fetchone()
+            if not coach:
+                flash("Invalid coach ID!", "danger")
+                cur.close()
+                return render_template('create_class.html')
+
+            # 3) Check if there is time overlap in the same pool/lane
             cur.execute("""
-                INSERT INTO Session (start_time, end_time) 
-                VALUES (%s, %s)
-            """, (start_time, end_time))
+                SELECT COUNT(*) AS overlap_count 
+                FROM Session
+                WHERE pool_id = %s AND lane_id = %s
+                  AND (
+                        (%s BETWEEN start_time AND end_time)
+                        OR (%s BETWEEN start_time AND end_time)
+                        OR (start_time BETWEEN %s AND %s)
+                     )
+            """, (pool_id, lane_id, start_time_parsed, end_time_parsed,
+                  start_time_parsed, end_time_parsed))
+            overlap = cur.fetchone()
+            if overlap['overlap_count'] > 0:
+                flash("The session overlaps with an existing one!", "danger")
+                return render_template('create_class.html')
+
+            # 4) Insert into Session
+            cur.execute("""
+                INSERT INTO Session (start_time, end_time, lane_id, pool_id)
+                VALUES (%s, %s, %s, %s)
+            """, (start_time_parsed, end_time_parsed, lane_id, pool_id))
             session_id = cur.lastrowid
 
-            # Insert educational session if needed
-            if category_level:
+            # 5) Insert into Educational_Session
+            #    (You have category_level, focus_area in your schema. 
+            #     Possibly you rename "price" -> "fee" or add that column if needed.)
+            cur.execute("""
+                INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
+                VALUES (%s, %s, %s, %s)
+            """, (session_id, coach_id, category_level, focus_area))
+
+            # 6) Insert either into Group_Session or Private_Session
+            if session_type == 'group':
+                # For a Group Session, insert capacity
                 cur.execute("""
-                    INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
-                    VALUES (%s, %s, %s, %s)
-                """, (session_id, coach_id, category_level))
+                    INSERT INTO Group_Session (session_id, capacity)
+                    VALUES (%s, %s)
+                """, (session_id, capacity))
+
+                # If you want multi-lane for group session, you would also do:
+                # cur.execute("INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id) ...")
+                # Possibly let the user pick multiple lanes in your form.
+
+            elif session_type == 'private':
+                # For a Private Session, store the single lane/pool in Private_Session
+                cur.execute("""
+                    INSERT INTO Private_Session (session_id, lane_id, pool_id)
+                    VALUES (%s, %s, %s)
+                """, (session_id, lane_id, pool_id))
+
+            else:
+                flash("You must choose a valid session type (Group or Private).", "danger")
+                return render_template('create_class.html')
+
+            # 7) Commit all
             mysql.connection.commit()
             flash("Class created successfully!", "success")
+
         except Exception as e:
             mysql.connection.rollback()
             flash("An error occurred: " + str(e), "danger")
         finally:
-            cur.close()
+            if 'cur' in locals():
+                cur.close()
 
-        return redirect(url_for('index'))
+        return redirect(url_for('create_class'))
 
-    return render_template('create_class.html')
+    # On GET, fetch pool/lane data for dropdowns
+    cur = mysql.connection.cursor()
+    cur.execute("SELECT pool_id, pool_type FROM Pool")
+    pools = cur.fetchall()
+    cur.execute("SELECT lane_id, pool_id FROM Lane")
+    lanes = cur.fetchall()
+    cur.close()
+
+    return render_template('create_class.html', pools=pools, lanes=lanes)
 
 #----------------------ADMIN DASHBOARD-----------------
 @app.route('/admin')
@@ -769,6 +881,12 @@ def swimmer_dashboard():
     swimmer_id = session['userid']
     cur = mysql.connection.cursor()
 
+    # Fetch balance and membership status
+    cur.execute("SELECT current_balance, is_active FROM Balance WHERE swimmer_id = %s", (swimmer_id,))
+    balance_info = cur.fetchone()
+    current_balance = balance_info[0] if balance_info else 0
+    is_active = balance_info[1] if balance_info else False
+
     # Fetch past sessions with details and comment status
     cur.execute("""
     SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
@@ -815,11 +933,157 @@ def swimmer_dashboard():
             flash("Your comment has been saved!", "success")
 
         return redirect(url_for('swimmer_dashboard'))
+    
+    # Fetch unread notifications
+    cur.execute("""
+        SELECT message, notification_date 
+        FROM Notification 
+        WHERE user_id = %s AND is_read = FALSE
+    """, (swimmer_id,))
+    notifications = cur.fetchall()
+
+    # Mark notifications as read
+    cur.execute("UPDATE Notification SET is_read = TRUE WHERE user_id = %s", (swimmer_id,))
+    mysql.connection.commit()
 
     cur.close()
-    return render_template('swimmer_dashboard.html', past_sessions=past_sessions, future_sessions=future_sessions)
+    return render_template('swimmer_dashboard.html', 
+                           current_balance=current_balance, 
+                           past_sessions=past_sessions, 
+                           future_sessions=future_sessions, 
+                           notifications=notifications)
+
+######## PAYMENT FUNCTIONALITIES ####################
+# ------------------- BALANCE ROUTE ------------------
+@app.route('/balance', methods=['GET', 'POST'])
+def balance():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    swimmer_id = session['userid']
+    cur = mysql.connection.cursor()
+
+    if request.method == 'POST':
+        credit_card_number = request.form.get('credit_card_number')
+        expiration_date = request.form.get('expiration_date')
+        cvv = request.form.get('cvv')
+        amount = request.form.get('amount')
+
+        # Validation
+        if not credit_card_number or not re.match(r'^\d{16}$', credit_card_number):
+            flash("Invalid credit card number. Must be 16 digits.", "danger")
+        elif not expiration_date or not re.match(r'^(0[1-9]|1[0-2])\/\d{2}$', expiration_date):
+            flash("Invalid expiration date. Use MM/YY format.", "danger")
+        elif not cvv or not re.match(r'^\d{3}$', cvv):
+            flash("Invalid CVV. Must be 3 digits.", "danger")
+        elif not amount or float(amount) <= 0:
+            flash("Invalid amount.", "danger")
+        else:
+            try:
+                cur.execute("UPDATE Balance SET current_balance = current_balance + %s WHERE swimmer_id = %s", (amount, swimmer_id))
+                cur.execute("INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date) VALUES (%s, %s, 'Add Balance', NOW())", (swimmer_id, amount))
+                mysql.connection.commit()
+                flash("Payment successful! Balance updated.", "success")
+            except Exception as e:
+                mysql.connection.rollback()
+                flash("Error processing payment: " + str(e), "danger")
+
+    # Fetch current balance
+    cur.execute("SELECT current_balance FROM Balance WHERE swimmer_id = %s", (swimmer_id,))
+    balance = cur.fetchone()
+    current_balance = balance[0] if balance else 0
+
+    # Fetch transaction history
+    cur.execute("SELECT transaction_date, amount, transaction_type FROM Transaction WHERE swimmer_id = %s ORDER BY transaction_date DESC", (swimmer_id,))
+    transactions = cur.fetchall()
+
+    cur.close()
+    return render_template('balance.html', current_balance=current_balance, transactions=transactions)
 
 
+# ------------------ UTILITIES ----------------------
+def deduct_monthly_fee():
+    cur = mysql.connection.cursor()
+    try:
+        cur.execute("""
+            UPDATE Balance 
+            SET current_balance = current_balance - monthly_fee, 
+                last_payment_date = CURDATE(), 
+                grace_period_end = DATE_ADD(CURDATE(), INTERVAL 1 MONTH)
+            WHERE is_active = TRUE AND current_balance >= monthly_fee
+        """)
+        cur.execute("""
+            UPDATE Balance 
+            SET is_active = FALSE 
+            WHERE current_balance < monthly_fee AND grace_period_end < CURDATE()
+        """)
+        mysql.connection.commit()
+    except Exception as e:
+        print(f"Error during fee deduction: {e}")
+        cur.rollback()
+    finally:
+        cur.close()
+
+
+def check_and_notify_low_balance():
+    """Checks low balance and notifies users in one unified function."""
+    cur = mysql.connection.cursor()
+    try:
+        # Identify swimmers with low balance
+        cur.execute("""
+            SELECT swimmer_id, current_balance, monthly_fee 
+            FROM Balance 
+            WHERE current_balance < monthly_fee AND is_active = TRUE
+        """)
+        low_balance_users = cur.fetchall()
+
+        # Add notifications for each low-balance swimmer
+        for swimmer_id, current_balance, monthly_fee in low_balance_users:
+            cur.execute("""
+                INSERT INTO Notification (user_id, message, notification_date, is_read)
+                SELECT %s, 'Your balance is low. Please add funds to avoid membership deactivation.', NOW(), FALSE
+                WHERE NOT EXISTS (
+                    SELECT 1 
+                    FROM Notification 
+                    WHERE user_id = %s AND message LIKE 'Your balance is low%%' AND is_read = FALSE
+                )
+            """, (swimmer_id, swimmer_id))
+
+        mysql.connection.commit()
+    except Exception as e:
+        print(f"Error in check_and_notify_low_balance: {e}")
+        cur.rollback()
+    finally:
+        cur.close()
+
+
+def deactivate_memberships():
+    """Deactivates memberships if grace period has passed and balance is insufficient."""
+    cur = mysql.connection.cursor()
+    try:
+        # Deactivate memberships where the grace period has expired and balance is insufficient
+        cur.execute("""
+            UPDATE Balance 
+            SET is_active = FALSE 
+            WHERE grace_period_end < CURDATE() AND current_balance < monthly_fee
+        """)
+        mysql.connection.commit()
+        print("Memberships deactivated successfully.")
+    except Exception as e:
+        print(f"Error deactivating memberships: {e}")
+        cur.rollback()
+    finally:
+        cur.close()
+
+
+# ------------------ SCHEDULER ----------------------
+scheduler = BackgroundScheduler()
+scheduler.add_job(func=deduct_monthly_fee, trigger="interval", weeks=4)
+scheduler.add_job(func=check_and_notify_low_balance, trigger="interval", days=1)
+scheduler.add_job(func=deactivate_memberships, trigger="interval", days=1)
+scheduler.start()
+atexit.register(lambda: scheduler.shutdown())
 
 
 if __name__ == '__main__':
