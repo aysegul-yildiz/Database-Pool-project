@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register Practice Session</title>
+</head>
+<body>
+    <header>
+        <h1>Welcome, {{ session['first_name'] }}</h1>
+        <nav>
+            <a href="/group_educational_sessions">Group Sessions</a>
+            <a href="/private_educational_sessions">Private Sessions</a>
+            <a href="/logout">Logout</a>
+        </nav>
+    </header>
+    
+    <main>
+        <h2>Register Practice Session</h2>
+        <form method="POST">
+            <label for="selected_date">Select Date:</label>
+            <input type="date" id="selected_date" name="selected_date" required>
+
+            <label for="start_time">Select Time:</label>
+            <select id="start_time" name="start_time" required>
+                {% for time in session_times %}
+                <option value="{{ time[0] }}">{{ time[0] }}</option>
+                {% endfor %}
+            </select>
+
+            <label for="pool_lane">Select Pool and Lane:</label>
+            <select id="pool_lane" name="pool_lane" required>
+                {% for lane in available_lanes %}
+                <option value="{{ lane[1] }},{{ lane[2] }}">
+                    Pool: {{ lane[1] }} | Lane: {{ lane[2] }}
+                </option>
+                {% endfor %}
+            </select>
+
+            <label for="practice_type">Practice Type:</label>
+            <select id="practice_type" name="practice_type" required>
+                <option value="Solo">Solo</option>
+                <option value="Supervised">Supervised</option>
+            </select>
+
+            <button type="submit">Register</button>
+        </form>
+    </main>
+</body>
+</html>

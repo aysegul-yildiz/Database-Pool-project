@@ -902,7 +902,78 @@ def swimmer_dashboard():
 
     cur.close()
     return render_template('swimmer_dashboard.html', past_sessions=past_sessions, future_sessions=future_sessions)
+@app.route('/register_practice_session', methods=['GET', 'POST'])
+def register_practice_session():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
 
+    swimmer_id = session['userid']
+
+    if request.method == 'POST':
+        selected_date = request.form.get('selected_date')
+        session_start_time = request.form.get('start_time')
+        lane_id = request.form.get('lane_id')
+        pool_id = request.form.get('pool_id')
+        practice_type = request.form.get('practice_type')
+
+        try:
+            with mysql.connection.cursor() as cur:
+                # Insert the new practice session
+                cur.execute("""
+                    INSERT INTO Practice_Session (session_id, practice_type) 
+                    VALUES (
+                        (SELECT session_id FROM Session 
+                         WHERE start_time = %s AND lane_id = %s AND pool_id = %s), 
+                        %s
+                    )
+                """, (f"{selected_date} {session_start_time}", lane_id, pool_id, practice_type))
+
+                # Book the session for the swimmer
+                cur.execute("""
+                    INSERT INTO Booking_Member (session_id, member_id, booking_date) 
+                    VALUES (
+                        (SELECT session_id FROM Session 
+                         WHERE start_time = %s AND lane_id = %s AND pool_id = %s), 
+                        %s, 
+                        %s
+                    )
+                """, (f"{selected_date} {session_start_time}", lane_id, pool_id, swimmer_id, selected_date))
+
+                mysql.connection.commit()
+                flash("Practice session registered successfully!", "success")
+                return redirect(url_for('swimmer_dashboard'))
+        except Exception as e:
+            mysql.connection.rollback()
+            flash(f"Error: {e}", "danger")
+
+    # Fetch available pools and lanes
+    with mysql.connection.cursor() as cur:
+        cur.execute("""
+            SELECT p.pool_id, p.pool_type, l.lane_id
+            FROM Pool p
+            JOIN Lane l ON p.pool_id = l.pool_id
+            WHERE NOT EXISTS (
+                SELECT 1 
+                FROM Session s 
+                WHERE s.pool_id = l.pool_id AND s.lane_id = l.lane_id 
+                AND DATE(s.start_time) = CURDATE()
+            )
+        """)
+        available_lanes = cur.fetchall()
+
+        # Fetch session times from the database
+        cur.execute("""
+            SELECT DISTINCT TIME(start_time) as time
+            FROM Session
+        """)
+        session_times = cur.fetchall()
+
+    return render_template(
+        'book_practice_session.html',
+        available_lanes=available_lanes,
+        session_times=session_times
+    )
 
 
 
