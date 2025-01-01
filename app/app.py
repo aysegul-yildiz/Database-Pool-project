@@ -2,6 +2,7 @@
 import re  
 from flask import Flask, jsonify, render_template, request, redirect, url_for, flash,  session
 from flask_mysqldb import MySQL
+from MySQLdb.cursors import DictCursor
 from datetime import datetime
 app = Flask(__name__)
 app.config.from_object('config.Config')
@@ -234,63 +235,146 @@ def book_session():
 
     return render_template('book_session.html', Session=Session)
 
+@app.route('/get_lanes/<int:pool_id>', methods=['GET'])
+def get_lanes(pool_id):
+    cur = mysql.connection.cursor()
+    try:
+        # Use a raw SQL query to fetch lanes based on the pool_id
+        query = f"SELECT lane_id, pool_id FROM Lane WHERE pool_id = {pool_id}"
+        cur.execute(query)
+        lanes = cur.fetchall()
+        
+        # Convert the result into a list of dictionaries for easier JSON serialization
+        lane_list = [{'lane_id': lane[0], 'pool_id': lane[1]} for lane in lanes]
+        return jsonify(lane_list)
+    except Exception as e:
+        return jsonify({'error': str(e)})
+    finally:
+        cur.close()
+
 @app.route('/create_class', methods=['GET', 'POST'])
 def create_class():
     if request.method == 'POST':
-        coach_id = request.form['coach_id']
-        start_time = request.form['start_time']
-        end_time = request.form['end_time']
-        pool_id = request.form['pool_id']
-        lane_id = request.form['lane_id']
-        price = request.form['price']   
-        capacity = request.form['capacity'] 
-        category_level = request.form.get( 'category_level', None)
-        focus_area = request.form.get('focus_area', None)   
-        min_age = request.form.get('min_age', None)
-        max_age = request.form.get('max_age', None)
-        gender_restriction = request.form.get('gender_restriction', None)
-
-        cur = mysql.connection.cursor()
-        
-        # Validate coach_id
-        cur.execute("SELECT * FROM Coach WHERE user_id = %s", (coach_id,))
-        coach = cur.fetchone()
-        if not coach:
-            flash("Invalid coach ID!", "danger")
-            cur.close()
-            return render_template('create_class.html')
-
-        # Validate pool and lane availability
-        cur.execute("""
-            SELECT * FROM Pool_Lane 
-            WHERE pool_id = %s AND lane_id = %s
-        """, (pool_id, lane_id))
-
-        # Insert session
         try:
+            # 1) Grab fields from form:
+            coach_id = request.form['coach_id']
+            start_time = request.form['start_time']
+            end_time = request.form['end_time']
+            pool_id = request.form['pool_id']
+            lane_id = request.form['lane_id']
+            price = request.form['price']    # <-- Not in schema, you may need to store it as "fee"
+            capacity = request.form['capacity'] 
+            category_level = request.form.get('category_level', None)
+            focus_area = request.form.get('focus_area', None)  
+            min_age = request.form.get('min_age', None)
+            max_age = request.form.get('max_age', None)
+            gender_restriction = request.form.get('gender_restriction', None)
+            
+            # NEW: session_type
+            session_type = request.form.get('session_type', None)  # 'group' or 'private'
+
+            # 2) Validate times and check coach
+            cur = mysql.connection.cursor(DictCursor)
+
+            # If using datetime-local in HTML, you get "YYYY-MM-DDTHH:MM". 
+            # Might need to transform to "YYYY-MM-DD HH:MM:SS" 
+            # e.g. start_time.replace("T", " ") if your date parsing complains.
+            # For example:
+            start_time_parsed = start_time.replace("T"," ")  # "2024-01-01 08:00"
+            end_time_parsed = end_time.replace("T"," ")
+
+            start_time_obj = datetime.strptime(start_time_parsed, "%Y-%m-%d %H:%M")
+            end_time_obj = datetime.strptime(end_time_parsed, "%Y-%m-%d %H:%M")
+
+            if start_time_obj >= end_time_obj:
+                flash("End time must be after start time!", "danger")
+                return render_template('create_class.html')
+
+            # Validate coach_id
+            cur.execute("SELECT * FROM Coach WHERE user_id = %s", (coach_id,))
+            coach = cur.fetchone()
+            if not coach:
+                flash("Invalid coach ID!", "danger")
+                cur.close()
+                return render_template('create_class.html')
+
+            # 3) Check if there is time overlap in the same pool/lane
             cur.execute("""
-                INSERT INTO Session (start_time, end_time) 
-                VALUES (%s, %s)
-            """, (start_time, end_time))
+                SELECT COUNT(*) AS overlap_count 
+                FROM Session
+                WHERE pool_id = %s AND lane_id = %s
+                  AND (
+                        (%s BETWEEN start_time AND end_time)
+                        OR (%s BETWEEN start_time AND end_time)
+                        OR (start_time BETWEEN %s AND %s)
+                     )
+            """, (pool_id, lane_id, start_time_parsed, end_time_parsed,
+                  start_time_parsed, end_time_parsed))
+            overlap = cur.fetchone()
+            if overlap['overlap_count'] > 0:
+                flash("The session overlaps with an existing one!", "danger")
+                return render_template('create_class.html')
+
+            # 4) Insert into Session
+            cur.execute("""
+                INSERT INTO Session (start_time, end_time, lane_id, pool_id)
+                VALUES (%s, %s, %s, %s)
+            """, (start_time_parsed, end_time_parsed, lane_id, pool_id))
             session_id = cur.lastrowid
 
-            # Insert educational session if needed
-            if category_level:
+            # 5) Insert into Educational_Session
+            #    (You have category_level, focus_area in your schema. 
+            #     Possibly you rename "price" -> "fee" or add that column if needed.)
+            cur.execute("""
+                INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
+                VALUES (%s, %s, %s, %s)
+            """, (session_id, coach_id, category_level, focus_area))
+
+            # 6) Insert either into Group_Session or Private_Session
+            if session_type == 'group':
+                # For a Group Session, insert capacity
                 cur.execute("""
-                    INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
-                    VALUES (%s, %s, %s, %s)
-                """, (session_id, coach_id, category_level))
+                    INSERT INTO Group_Session (session_id, capacity)
+                    VALUES (%s, %s)
+                """, (session_id, capacity))
+
+                # If you want multi-lane for group session, you would also do:
+                # cur.execute("INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id) ...")
+                # Possibly let the user pick multiple lanes in your form.
+
+            elif session_type == 'private':
+                # For a Private Session, store the single lane/pool in Private_Session
+                cur.execute("""
+                    INSERT INTO Private_Session (session_id, lane_id, pool_id)
+                    VALUES (%s, %s, %s)
+                """, (session_id, lane_id, pool_id))
+
+            else:
+                flash("You must choose a valid session type (Group or Private).", "danger")
+                return render_template('create_class.html')
+
+            # 7) Commit all
             mysql.connection.commit()
             flash("Class created successfully!", "success")
+
         except Exception as e:
             mysql.connection.rollback()
             flash("An error occurred: " + str(e), "danger")
         finally:
-            cur.close()
+            if 'cur' in locals():
+                cur.close()
 
-        return redirect(url_for('index'))
+        return redirect(url_for('create_class'))
 
-    return render_template('create_class.html')
+    # On GET, fetch pool/lane data for dropdowns
+    cur = mysql.connection.cursor()
+    cur.execute("SELECT pool_id, pool_type FROM Pool")
+    pools = cur.fetchall()
+    cur.execute("SELECT lane_id, pool_id FROM Lane")
+    lanes = cur.fetchall()
+    cur.close()
+
+    return render_template('create_class.html', pools=pools, lanes=lanes)
 
 #----------------------ADMIN DASHBOARD-----------------
 @app.route('/admin')

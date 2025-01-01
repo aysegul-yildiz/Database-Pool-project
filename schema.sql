@@ -201,11 +201,34 @@ VALUES (1, '2024-01-01', '2024-12-31');
 
 -- Insert into the Pool table
 INSERT INTO Pool (pool_type, depth, length, width, capacity)
-VALUES ('Olympic', 2.00, 50.00, 25.00, 100);
+VALUES ('Olympic', 2.00, 50.00, 25.00, 100),
+('Training', 1.50, 30.00, 15.00, 60),
+('Kids', 0.90, 20.00, 10.00, 40),
+('Diving', 5.00, 20.00, 15.00, 20),
+('Therapy', 1.00, 15.00, 10.00, 15);
 
 -- Insert into the Lane table
 INSERT INTO Lane (lane_id, pool_id)
-VALUES (1, 1);
+VALUES 
+(1, 1),
+(2, 1),
+(3, 1),
+(4, 1),
+(5, 1),
+(6, 1),
+(7, 1),
+(8, 1),
+(9, 1),
+(10, 1),
+(2, 2),
+(3, 2),
+(4, 3),
+(5, 3),
+(6, 4),
+(7, 4),
+(8, 5),
+(9, 5)
+;
 
 -- Step 1: Insert into the User table
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
