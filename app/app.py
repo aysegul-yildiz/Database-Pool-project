@@ -986,8 +986,92 @@ def swimmer_dashboard():
                            free_group_session_credits=free_group_session_credits, 
                            past_sessions=past_sessions, 
                            future_sessions=future_sessions )
+
+# helper that fetches available lanes of pools based on datetime objects
+@app.route('/get_available_pools_lanes', methods=['POST'])
+def get_available_pools_lanes():
+    selected_date = request.json.get('selected_date')
+    start_time = request.json.get('start_time')
+    end_time = request.json.get('end_time')
+
+    if not selected_date or not start_time:
+        return jsonify({'error': 'Invalid input.'}), 400
+
+    try:
+        # Construct datetime strings
+        start_datetime = f"{selected_date} {start_time}"
+        end_datetime = f"{selected_date} {end_time}" if end_time else f"{selected_date} 23:59:59"
+
+        with mysql.connection.cursor() as cur:
+            # Query for available pools without lane-specific entries
+            cur.execute("""
+                SELECT DISTINCT p.pool_id, p.pool_type
+                FROM Pool p
+                LEFT JOIN Lane l ON p.pool_id = l.pool_id
+                LEFT JOIN Session s ON s.lane_id = l.lane_id 
+                    AND s.pool_id = p.pool_id
+                    AND (
+                        (%s BETWEEN s.start_time AND s.end_time)
+                        OR (%s BETWEEN s.start_time AND s.end_time)
+                        OR (s.start_time BETWEEN %s AND %s)
+                    )
+                WHERE s.session_id IS NULL
+            """, (start_datetime, end_datetime, start_datetime, end_datetime))
+
+            available_pools = cur.fetchall()
+
+        # Return pools as JSON
+        return jsonify([
+            {'pool_id': row[0], 'pool_type': row[1]}
+            for row in available_pools
+        ])
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+@app.route('/get_available_lanes/<int:pool_id>', methods=['GET'])
+def get_available_lanes(pool_id):
+    selected_date = request.args.get('selected_date')
+    start_time = request.args.get('start_time')
+    end_time = request.args.get('end_time')
+
+    if not selected_date or not start_time:
+        return jsonify({'error': 'Invalid input.'}), 400
+
+    try:
+        # Construct datetime strings
+        start_datetime = f"{selected_date} {start_time}"
+        end_datetime = f"{selected_date} {end_time}" if end_time else f"{selected_date} 23:59:59"
+
+        with mysql.connection.cursor() as cur:
+            # Query to fetch lanes for the selected pool that are not booked
+            cur.execute("""
+                SELECT l.lane_id
+                FROM Lane l
+                WHERE l.pool_id = %s
+                  AND NOT EXISTS (
+                    SELECT 1 
+                    FROM Session s 
+                    WHERE s.pool_id = l.pool_id 
+                      AND s.lane_id = l.lane_id 
+                      AND (
+                            (%s BETWEEN s.start_time AND s.end_time)
+                         OR (%s BETWEEN s.start_time AND s.end_time)
+                         OR (s.start_time BETWEEN %s AND %s)
+                      )
+                )
+            """, (pool_id, start_datetime, end_datetime, start_datetime, end_datetime))
+
+            available_lanes = cur.fetchall()
+
+        # Return the results
+        return jsonify([
+            {'lane_id': row[0]} for row in available_lanes
+        ])
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/register_practice_session', methods=['GET', 'POST'])
 def register_practice_session():
+    # Ensures user autharization
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
         flash("Unauthorized access!", "danger")
         return redirect(url_for('login'))
@@ -1014,6 +1098,17 @@ def register_practice_session():
                 flash("Beginner-level swimmers cannot register for unsupervised practice sessions.", "danger")
                 return redirect(url_for('swimmer_dashboard'))
 
+            # Check if swimmer has attended at least one educational session
+          #  cur.execute("""
+          #      SELECT COUNT(*) 
+          #      FROM Booked_Session bs
+          #      JOIN Educational_Session es ON bs.session_id = es.session_id
+          #      WHERE bs.user_id = %s
+          #  """, (swimmer_id,))
+          #  if cur.fetchone()[0] == 0:
+          #      flash("You must attend at least one Educational Session before registering for a Practice Session.", "danger")
+          #      return redirect(url_for('swimmer_dashboard'))
+          #  """
     if request.method == 'POST':
         selected_date = request.form.get('selected_date')
         session_start_time = request.form.get('start_time')
@@ -1024,23 +1119,33 @@ def register_practice_session():
 
         try:
             with mysql.connection.cursor() as cur:
+                
+                # Validate date is in the future
+                today = datetime.now().date()
+                if datetime.strptime(selected_date, '%Y-%m-%d').date() <= today:
+                    flash("Practice session date must be in the future.", "danger")
+                    return redirect(url_for('register_practice_session'))
+                
                 # Check if the pool and lane are already booked for the selected time
-                cur.execute("""
-                    SELECT COUNT(*) FROM Session
-                    WHERE pool_id = %s AND lane_id = %s
-                      AND (
-                        (%s BETWEEN start_time AND end_time)
-                        OR (%s BETWEEN start_time AND end_time)
-                        OR (start_time BETWEEN %s AND %s)
-                      )
-                """, (
-                    pool_id,
-                    lane_id,
-                    f"{selected_date} {session_start_time}",
-                    f"{selected_date} {session_end_time}",
-                    f"{selected_date} {session_start_time}",
-                    f"{selected_date} {session_end_time}",
-                ))
+                query = """
+                            SELECT COUNT(*) AS overlap_count
+                            FROM Session s
+                            WHERE s.pool_id = %s
+                            AND s.lane_id = %s
+                            AND (
+                                    (%s BETWEEN s.start_time AND s.end_time)
+                                    OR (%s BETWEEN s.start_time AND s.end_time)
+                                    OR (s.start_time BETWEEN %s AND %s)
+                                )
+                        """
+                cur.execute(query, (
+                            pool_id,
+                            lane_id,
+                            f"{selected_date} {session_start_time}",
+                            f"{selected_date} {session_end_time}",
+                            f"{selected_date} {session_start_time}",
+                            f"{selected_date} {session_end_time}",
+                        ))                
                 overlap_count = cur.fetchone()[0]
 
                 if overlap_count > 0:
@@ -1049,8 +1154,8 @@ def register_practice_session():
 
                 # Insert into Session table
                 cur.execute("""
-                    INSERT INTO Session (start_time, end_time, lane_id, pool_id)
-                    VALUES (%s, %s, %s, %s)
+                    INSERT INTO Session (start_time, end_time, lane_id, pool_id, session_fee)
+                    VALUES (%s, %s, %s, %s, 0.00)
                 """, (
                     f"{selected_date} {session_start_time}",
                     f"{selected_date} {session_end_time}",
@@ -1078,39 +1183,56 @@ def register_practice_session():
             mysql.connection.rollback()
             flash(f"Error: {e}", "danger")
 
-    # Fetch available pools and lanes
-    with mysql.connection.cursor() as cur:
-        cur.execute("""
-            SELECT p.pool_id, p.pool_type, l.lane_id
-            FROM Pool p
-            JOIN Lane l ON p.pool_id = l.pool_id
-            WHERE NOT EXISTS (
-                SELECT 1 
-                FROM Session s 
-                WHERE s.pool_id = l.pool_id AND s.lane_id = l.lane_id 
-                AND DATE(s.start_time) = CURDATE()
-            )
-        """)
-        available_lanes = cur.fetchall()
+    # Fetch available pool's lanes'; fetch booked sessions of type practice
+    try:
+        with mysql.connection.cursor() as cur:
+            cur.execute("""
+                SELECT p.pool_id, p.pool_type, l.lane_id
+                FROM Pool p
+                JOIN Lane l ON p.pool_id = l.pool_id
+                WHERE NOT EXISTS (
+                    SELECT 1 
+                    FROM Session s 
+                    WHERE s.pool_id = l.pool_id AND s.lane_id = l.lane_id 
+                    AND DATE(s.start_time) = CURDATE()
+                )
+            """)
+            available_lanes = cur.fetchall()
 
-        # Fetch session times from the database
-        cur.execute("""
-            SELECT DISTINCT TIME(start_time) as time
-            FROM Session
-        """)
-        session_times = cur.fetchall()
+            # Fetch session times from the database
+            cur.execute("""
+                SELECT DISTINCT TIME(start_time) as time
+                FROM Session
+            """)
+            session_times = cur.fetchall()
 
-     # On GET, fetch pool/lane data for dropdowns
-    cur = mysql.connection.cursor()
-    cur.execute("SELECT pool_id, pool_type FROM Pool")
-    pools = cur.fetchall()
-    cur.execute("SELECT lane_id, pool_id FROM Lane")
-    lanes = cur.fetchall()
+            # Fetch swimmer's booked practice sessions
+            cur.execute("""
+                SELECT s.session_id, s.start_time, s.end_time, p.pool_type, l.lane_id
+                FROM Booking_Member bm
+                JOIN Session s ON bm.session_id = s.session_id
+                JOIN Pool p ON s.pool_id = p.pool_id
+                JOIN Lane l ON s.lane_id = l.lane_id
+                WHERE bm.member_id = %s
+                AND DATE(s.start_time) >= CURDATE()
+                """, (swimmer_id,))
+            booked_sessions = cur.fetchall()
 
+            # On GET, fetch pool/lane data for dropdowns
+            cur = mysql.connection.cursor()
+            cur.execute("SELECT pool_id, pool_type FROM Pool")
+            pools = cur.fetchall()
+            cur.execute("SELECT lane_id, pool_id FROM Lane")
+            lanes = cur.fetchall()
+    
+    except Exception as e:
+        flash(f"Error: {e}", "danger")
+        return redirect(url_for('swimmer_dashboard'))
     return render_template(
         'book_practice_session.html',
         available_lanes=available_lanes,
-        session_times=session_times
+        session_times=session_times,
+        booked_sessions=booked_sessions
     )
 ######## PAYMENT FUNCTIONALITIES ####################
 # ------------------- BALANCE ROUTE ------------------
