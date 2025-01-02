@@ -134,6 +134,7 @@
             <th>Lane</th>
             <th>Average Rating</th>
             <th>Remainder Capacity</th>
+            <th>Price</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -149,17 +150,20 @@
             <td>{{ session[6] }}</td>
             <td>{{ session[8] if session[8] is not none else 'No Ratings Yet' }}</td>
             <td>{{ session[9] }}</td>
+            <td>{{ session[10] }}</td>
             <td>
               {% if session[7] == 1 %}
-              <button disabled>You Already Booked This Session</button>
+              <!-- Session is already booked -->
+              <button disabled>This Session is Already Booked</button>
               {% else %}
-              <form method="post" action="/group_educational_sessions">
+              <!-- Booking form -->
+              <form method="post" action="/pay_for_session/{{ session[0] }}">
                 <input
                   type="hidden"
                   name="session_id"
                   value="{{ session[0] }}"
                 />
-                <button type="submit">Book Slot</button>
+                <button type="submit">Book Session</button>
               </form>
               {% endif %}
             </td>

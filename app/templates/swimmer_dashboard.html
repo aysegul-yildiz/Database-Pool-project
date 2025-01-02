@@ -60,60 +60,7 @@
             border-bottom: 1px solid #e0e0e0;
             padding-bottom: 0.5rem;
         }
-        /* Notifications Styling */
-        .notifications-container {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            width: 300px;
-            background-color: #fff;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-            padding: 15px;
-            z-index: 1000;
-            display: none;
-        }
-
-        .notifications-container h3 {
-            font-size: 1.2rem;
-            color: #6c7ae0;
-            margin-bottom: 10px;
-        }
-
-        .notifications-container ul {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-        }
-
-        .notifications-container ul li {
-            padding: 10px 0;
-            border-bottom: 1px solid #ddd;
-        }
-
-        .notifications-container ul li:last-child {
-            border-bottom: none;
-        }
-
-        .notifications-container small {
-            color: #666;
-        }
-
-        .toggle-notifications-btn {
-            background-color: #6c7ae0;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 5px;
-            cursor: pointer;
-            font-weight: bold;
-            margin-bottom: 10px;
-        }
-
-        .toggle-notifications-btn:hover {
-            background-color: #4e5fc6;
-        }
+        
 
         table {
             width: 100%;
@@ -224,6 +171,15 @@
         .cancel-btn:hover {
             background-color: #c82333;
         }
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+        }
 
         textarea {
             width: 100%;
@@ -247,21 +203,21 @@
             <a href="/logout">Logout</a>
         </nav>
     </header>
-    <!-- Notifications Section -->
-    <div class="notifications-container">
-        <div class="notifications-header">
-            <h3>Notifications</h3>
-            <button onclick="toggleNotifications()">Toggle</button>
-        </div>
-        <ul id="notifications-list" class="notifications-list">
-            {% for notification in notifications %}
-            <li>{{ notification[0] }} - {{ notification[1] }}</li>
-            {% endfor %}
-        </ul>
-    </div>
-    <button class="toggle-notifications-btn" onclick="toggleNotifications()">Toggle Notifications ({{ notifications|length }})</button>
     
+
     <main>
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div>
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% endwith %}
         <h3>Future Sessions</h3>
         <table>
             <thead>
@@ -345,13 +301,6 @@
     <footer>
         &copy; 2024 Pool Management System. All rights reserved.
     </footer>
-    <script>
-        function toggleNotifications() {
-            const notificationsContainer = document.getElementById("notifications-container");
-            notificationsContainer.style.display = 
-                notificationsContainer.style.display === "block" ? "none" : "block";
-        }
-    </script>
     <script>
         function openCommentBox(sessionId) {
             const commentBox = document.getElementById(`comment-box-${sessionId}`);

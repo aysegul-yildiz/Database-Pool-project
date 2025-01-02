@@ -66,44 +66,18 @@ CREATE TABLE Balance (
     balance_id INT AUTO_INCREMENT PRIMARY KEY,
     swimmer_id INT UNIQUE NOT NULL,
     current_balance DECIMAL(10,2) DEFAULT 0.00 NOT NULL,
-    last_payment_date DATE,
-    grace_period_end DATE,
-    membership_start_date DATE,
-    monthly_fee DECIMAL(10,2) DEFAULT 100.00 NOT NULL,
-    is_active BOOLEAN DEFAULT TRUE NOT NULL,
     FOREIGN KEY (swimmer_id) REFERENCES Swimmer(user_id) ON DELETE CASCADE
 );
+
 
 CREATE TABLE Transaction (
     transaction_id INT AUTO_INCREMENT PRIMARY KEY,
     swimmer_id INT NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
-    transaction_type ENUM('Add Balance', 'Membership Payment') NOT NULL,
+    transaction_type ENUM('Add Balance', 'Session Payment') NOT NULL,
     transaction_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (swimmer_id) REFERENCES Swimmer(user_id) ON DELETE CASCADE
 );
-
--- Trigger to automatically add a balance entry for new swimmers
-DELIMITER //
-CREATE TRIGGER after_swimmer_insert
-AFTER INSERT ON Swimmer
-FOR EACH ROW
-BEGIN
-    INSERT INTO Balance (swimmer_id, current_balance, membership_start_date, grace_period_end, monthly_fee, is_active)
-    VALUES (NEW.user_id, 0.00, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 1 MONTH), 100.00, TRUE);
-END;
-//
-DELIMITER ;
-
-CREATE TABLE Notification (
-    notification_id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    message TEXT NOT NULL,
-    notification_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    is_read BOOLEAN DEFAULT FALSE,
-    FOREIGN KEY (user_id) REFERENCES User(user_id) ON DELETE CASCADE
-);
-
 
 
 CREATE TABLE Member (
@@ -126,6 +100,7 @@ CREATE TABLE Session (
     medical_restriction TEXT,
     lane_id INT,
     pool_id INT,
+    session_fee DECIMAL(10,2) DEFAULT 0.00 NOT NULL,
     FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)  ON DELETE CASCADE
 );
 
@@ -172,8 +147,8 @@ CREATE TABLE Booking_Member (
     session_id INT NOT NULL,
     member_id INT NOT NULL,
     booking_date DATE NOT NULL,
-    FOREIGN KEY (session_id) REFERENCES Session(session_id)  ON DELETE CASCADE,
-    FOREIGN KEY (member_id) REFERENCES Member(user_id)  ON DELETE CASCADE
+    FOREIGN KEY (session_id) REFERENCES Session(session_id) ON DELETE CASCADE,
+    FOREIGN KEY (member_id) REFERENCES Member(user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE Booking_NonMember (
@@ -238,7 +213,7 @@ VALUES (1, 'Competitive', 'Member', 'Advanced', 'Gold');
 
 -- Insert into the Member table (using the user_id from the Swimmer table)
 INSERT INTO Member (user_id, start_date, end_date)
-VALUES (1, '2025-01-01', '2025-02-01');
+VALUES (1, '2025-01-01', '2025-12-31');
 
 -- Insert into the Pool table
 INSERT INTO Pool (pool_type, depth, length, width, capacity)
@@ -295,20 +270,31 @@ INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
 VALUES (4, 'Casual', 'Member', 'Beginner', 'Silver');
 
 INSERT INTO Member (user_id, start_date, end_date)
-VALUES (4, '2025-01-01', '2025-02-01');
+VALUES (4, '2025-01-01', '2025-12-31');
 
 -- Insert into the Admin table
 INSERT INTO Admin (user_id, admin_password)
 VALUES (LAST_INSERT_ID(), 'adminPass123');
 
--- Insert into the Session table
-INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id)
+INSERT INTO Balance (swimmer_id, current_balance)
 VALUES 
-('2024-01-01 08:00:00', '2024-01-01 09:00:00', NULL, 1, 1),
-('2024-01-01 10:00:00', '2024-01-01 11:00:00', NULL, 1, 1),
-('2024-01-01 14:00:00', '2024-01-01 15:00:00', NULL, 1, 1),
-('2025-01-01 18:30:00', '2024-01-01 19:30:00', NULL, 1, 1),
-('2025-09-01 14:00:00', '2024-01-01 15:00:00', NULL, 1, 1);
+(1, 500.00),  -- John Doe's initial balance
+(4, 100.00);  -- Jane Doe's initial balance
+
+INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date)
+VALUES 
+(1, 500.00, 'Add Balance', '2025-01-01 08:00:00'),  -- John Doe adds balance
+(4, 100.00, 'Add Balance', '2025-01-02 10:00:00');  -- Jane Doe adds balance
+
+
+-- Insert into the Session table
+INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id, session_fee)
+VALUES 
+('2024-01-01 08:00:00', '2024-01-01 09:00:00', NULL, 1, 1, 100.00),
+('2024-01-01 10:00:00', '2024-01-01 11:00:00', NULL, 1, 1, 120.00),
+('2024-01-01 14:00:00', '2024-01-01 15:00:00', NULL, 1, 1, 150.00),
+('2025-01-01 18:30:00', '2025-01-01 19:30:00', NULL, 1, 1, 200.00),
+('2025-09-01 14:00:00', '2025-09-01 15:00:00', NULL, 1, 1, 180.00);
 
 -- Insert into the Educational_Session table
 INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
@@ -333,11 +319,5 @@ VALUES
 (2, 1, 1),
 (3, 1, 1);
 
-INSERT INTO Booking_Member (session_id, member_id, booking_date)
-VALUES
-(1, 1, '2024-01-01 08:00:00'), 
-(2, 1, '2024-01-01 10:00:00'), 
-(3, 1, '2024-01-01 14:00:00'), 
-(4, 1, '2025-01-01 18:30:00'),
-(5, 1, '2025-09-01 14:00:00');
+
 
