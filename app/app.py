@@ -22,7 +22,7 @@ def session_management():
         session.modified = True  # Update session's last activity timestamp
     else:
         # Redirect to login if user tries to access a restricted page
-        if request.endpoint not in ['login', 'register', 'index', 'static']:
+        if request.endpoint not in ['login', 'register', 'index', 'static','nonmember_dashboard']:
             return redirect(url_for('login'))
 
 @app.route('/')
