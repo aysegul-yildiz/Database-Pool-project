@@ -5,7 +5,23 @@
 </head>
 <body>
     <h1>Welcome to the Pool Booking System</h1>
-    <a href="{{ url_for('book_session') }}">Book a Session</a><br>
-    <a href="{{ url_for('create_class') }}">Create a Class (Coach)</a>
+
+    {% if session['user_type'] == 'Swimmer' %}
+        <a href="{{ url_for('swimmer_dashboard') }}">Go to Swimmer Dashboard</a>
+    {% elif session['user_type'] == 'Coach' %}
+        <a href="{{ url_for('coach_dashboard') }}">Go to Coach Dashboard</a>
+    {% elif session['user_type'] == 'Admin' %}
+        <a href="{{ url_for('admin_dashboard') }}">Go to Admin Dashboard</a>
+    {% elif session['user_type'] == 'Lifeguard' %}
+        <a href="{{ url_for('lifeguard_dashboard') }}">Go to Lifeguard Dashboard</a>
+    {% else %}
+        <p>Please <a href="{{ url_for('login') }}">log in</a> to access your dashboard.</p>
+    {% endif %}
+
+    <h2>Quick Links</h2>
+    <ul>
+        <li><a href="{{ url_for('book_session') }}">Book a Session</a></li>
+        <li><a href="{{ url_for('create_class') }}">Create a Class (Coach)</a></li>
+    </ul>
 </body>
 </html>

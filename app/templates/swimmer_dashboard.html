@@ -60,6 +60,7 @@
             border-bottom: 1px solid #e0e0e0;
             padding-bottom: 0.5rem;
         }
+        
 
         table {
             width: 100%;
@@ -170,6 +171,15 @@
         .cancel-btn:hover {
             background-color: #c82333;
         }
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+        }
 
         textarea {
             width: 100%;
@@ -190,11 +200,25 @@
             <a href="/group_educational_sessions">Group Sessions</a>
             <a href="/private_educational_sessions">Private Sessions</a>
             <a href="/register_practice_session">Practice Sessions</a>
+            <a href="/balance">Balance</a>
             <a href="/logout">Logout</a>
         </nav>
     </header>
     
+
     <main>
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div>
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% endwith %}
         <h3>Future Sessions</h3>
         <table>
             <thead>
@@ -274,7 +298,7 @@
                 {% endfor %}
             </tbody>
         </table>
-    </main>
+    </main>  
     <footer>
         &copy; 2024 Pool Management System. All rights reserved.
     </footer>

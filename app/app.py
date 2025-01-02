@@ -1,18 +1,46 @@
 
 import re  
-from flask import Flask, jsonify, render_template, request, redirect, url_for, flash,  session
+from flask import Flask, jsonify, render_template, request, redirect, url_for, flash, session
 from flask_mysqldb import MySQL
 from MySQLdb.cursors import DictCursor
-from datetime import datetime
+from datetime import datetime, timedelta
+from apscheduler.schedulers.background import BackgroundScheduler
+import atexit
+
 app = Flask(__name__)
 app.config.from_object('config.Config')
 mysql = MySQL(app)  
+
+app.secret_key = "your_secret_key"  # Replace this with a strong secret key
+app.permanent_session_lifetime = timedelta(minutes=5)  # Session timeout set to 30 minutes
+
+
+@app.before_request
+def session_management():
+    session.permanent = True  # Ensures session timeout works
+    if 'loggedin' in session:
+        session.modified = True  # Update session's last activity timestamp
+    else:
+        # Redirect to login if user tries to access a restricted page
+        if request.endpoint not in ['login', 'register', 'index', 'static','nonmember_dashboard']:
+            return redirect(url_for('login'))
 
 @app.route('/')
 def index():
     if 'loggedin' not in session:
         return redirect(url_for('login'))
-    return render_template('index.html')
+
+    user_type = session.get('user_type')
+    if user_type == 'Swimmer':
+        return redirect(url_for('swimmer_dashboard'))
+    elif user_type == 'Coach':
+        return redirect(url_for('coach_dashboard'))
+    elif user_type == 'Admin':
+        return redirect(url_for('admin_dashboard'))
+    else:
+        flash("Unknown user type. Please log in again.", "danger")
+        return redirect(url_for('login'))
+
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -317,9 +345,9 @@ def create_class():
 
             # 4) Insert into Session
             cur.execute("""
-                INSERT INTO Session (start_time, end_time, lane_id, pool_id)
-                VALUES (%s, %s, %s, %s)
-            """, (start_time_parsed, end_time_parsed, lane_id, pool_id))
+                INSERT INTO Session (start_time, end_time, lane_id, pool_id, session_fee)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (start_time_parsed, end_time_parsed, lane_id, pool_id, price))
             session_id = cur.lastrowid
 
             # 5) Insert into Educational_Session
@@ -688,7 +716,8 @@ def group_educational_sessions():
                (SELECT AVG(c.rating) FROM Comment c WHERE c.session_id = gs.session_id) AS avg_rating,
                gs.capacity - (
                    SELECT COUNT(*) FROM Booking_Member bm WHERE bm.session_id = gs.session_id
-               ) AS remainder_capacity
+               ) AS remainder_capacity,
+                s.session_fee
         FROM Group_Session gs
         JOIN Educational_Session es ON gs.session_id = es.session_id
         JOIN Session s ON es.session_id = s.session_id
@@ -767,17 +796,18 @@ def private_educational_sessions():
         return redirect(url_for('private_educational_sessions'))
 
     # Fetch private sessions with booking status, average ratings, and remainder capacity
+    # Fetch private sessions with booking status, average ratings, and remainder capacity
     cur.execute("""
         SELECT ps.session_id, es.category_level, s.start_time, s.end_time, u.first_name AS coach_name, 
-               p.pool_type, l.lane_id,
-               EXISTS (
-                   SELECT 1 FROM Booking_Member bm 
-                   WHERE bm.session_id = ps.session_id AND bm.member_id = %s
-               ) AS is_booked,
-               (SELECT AVG(c.rating) FROM Comment c WHERE c.session_id = ps.session_id) AS avg_rating,
-               1 - (
-                   SELECT COUNT(*) FROM Booking_Member bm WHERE bm.session_id = ps.session_id
-               ) AS remainder_capacity
+            p.pool_type, l.lane_id, s.session_fee,
+            EXISTS (
+                SELECT 1 FROM Booking_Member bm 
+                WHERE bm.session_id = ps.session_id AND bm.member_id = %s
+            ) AS is_booked,
+            (SELECT AVG(c.rating) FROM Comment c WHERE c.session_id = ps.session_id) AS avg_rating,
+            1 - (
+                SELECT COUNT(*) FROM Booking_Member bm WHERE bm.session_id = ps.session_id
+            ) AS remainder_capacity
         FROM Private_Session ps
         JOIN Educational_Session es ON ps.session_id = es.session_id
         JOIN Session s ON es.session_id = s.session_id
@@ -853,6 +883,12 @@ def swimmer_dashboard():
     swimmer_id = session['userid']
     cur = mysql.connection.cursor()
 
+    # Fetch current balance
+    cur.execute("SELECT current_balance FROM Balance WHERE swimmer_id = %s", (swimmer_id,))
+    balance = cur.fetchone()
+    current_balance = balance[0] if balance else 0
+
+
     # Fetch past sessions with details and comment status
     cur.execute("""
     SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
@@ -873,7 +909,7 @@ def swimmer_dashboard():
     # Fetch future sessions
     cur.execute("""
         SELECT bm.session_id, s.start_time, s.end_time, es.category_level, 
-               u.first_name AS coach_name, p.pool_type, l.lane_id
+               u.first_name AS coach_name, p.pool_type, l.lane_id, s.session_fee
         FROM Booking_Member bm
         JOIN Session s ON bm.session_id = s.session_id
         LEFT JOIN Educational_Session es ON s.session_id = es.session_id
@@ -899,9 +935,13 @@ def swimmer_dashboard():
             flash("Your comment has been saved!", "success")
 
         return redirect(url_for('swimmer_dashboard'))
+    
 
     cur.close()
-    return render_template('swimmer_dashboard.html', past_sessions=past_sessions, future_sessions=future_sessions)
+    return render_template('swimmer_dashboard.html', 
+                           current_balance=current_balance, 
+                           past_sessions=past_sessions, 
+                           future_sessions=future_sessions )
 @app.route('/register_practice_session', methods=['GET', 'POST'])
 def register_practice_session():
     if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
@@ -974,7 +1014,110 @@ def register_practice_session():
         available_lanes=available_lanes,
         session_times=session_times
     )
+######## PAYMENT FUNCTIONALITIES ####################
+# ------------------- BALANCE ROUTE ------------------
+@app.route('/balance', methods=['GET', 'POST'])
+def balance():
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
 
+    swimmer_id = session['userid']
+    cur = mysql.connection.cursor()
+
+    if request.method == 'POST':
+        credit_card_number = request.form.get('credit_card_number')
+        expiration_date = request.form.get('expiration_date')
+        cvv = request.form.get('cvv')
+        amount = request.form.get('amount')
+
+        # Input validation
+        if not credit_card_number or not re.match(r'^\d{16}$', credit_card_number):
+            flash("Invalid credit card number. Must be 16 digits.", "danger")
+        elif not expiration_date or not re.match(r'^(0[1-9]|1[0-2])\/\d{2}$', expiration_date):
+            flash("Invalid expiration date. Use MM/YY format.", "danger")
+        elif not cvv or not re.match(r'^\d{3}$', cvv):
+            flash("Invalid CVV. Must be 3 digits.", "danger")
+        elif not amount or float(amount) <= 0:
+            flash("Invalid amount.", "danger")
+        else:
+            try:
+                # Update balance
+                cur.execute("UPDATE Balance SET current_balance = current_balance + %s WHERE swimmer_id = %s", (amount, swimmer_id))
+                cur.execute("""
+                    INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date)
+                    VALUES (%s, %s, 'Add Balance', NOW())
+                """, (swimmer_id, amount))
+                mysql.connection.commit()
+                flash("Payment successful! Balance updated.", "success")
+            except Exception as e:
+                mysql.connection.rollback()
+                flash(f"Error processing payment: {e}", "danger")
+
+    # Fetch current balance and transactions
+    cur.execute("SELECT current_balance FROM Balance WHERE swimmer_id = %s", (swimmer_id,))
+    balance = cur.fetchone()
+    current_balance = balance[0] if balance else 0
+
+    cur.execute("""
+        SELECT transaction_date, amount, transaction_type
+        FROM Transaction
+        WHERE swimmer_id = %s
+        ORDER BY transaction_date DESC
+    """, (swimmer_id,))
+    transactions = cur.fetchall()
+
+    cur.close()
+    return render_template('balance.html', current_balance=current_balance, transactions=transactions)
+
+
+@app.route('/pay_for_session/<int:session_id>', methods=['POST'])
+def pay_for_session(session_id):
+    if 'loggedin' not in session or session.get('user_type') != 'Swimmer':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    swimmer_id = session['userid']
+    cur = mysql.connection.cursor()
+
+    # Fetch session fee
+    cur.execute("SELECT session_fee FROM Session WHERE session_id = %s", (session_id,))
+    session_data = cur.fetchone()  # Updated variable name to avoid conflict
+
+    if not session_data:
+        flash("Session not found. Please try again.", "danger")
+        cur.close()
+        return redirect(url_for('swimmer_dashboard'))
+
+    session_fee = session_data[0]
+
+    # Check swimmer's balance
+    cur.execute("SELECT current_balance FROM Balance WHERE swimmer_id = %s", (swimmer_id,))
+    balance_data = cur.fetchone()
+    current_balance = balance_data[0] if balance_data else 0
+
+    if current_balance < session_fee:
+        flash("Insufficient balance! Please add funds to book this session.", "danger")
+    else:
+        try:
+            # Deduct session fee and add a transaction
+            cur.execute("UPDATE Balance SET current_balance = current_balance - %s WHERE swimmer_id = %s", (session_fee, swimmer_id))
+            cur.execute("""
+                INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date)
+                VALUES (%s, %s, 'Session Payment', NOW())
+            """, (swimmer_id, session_fee))
+            cur.execute("""
+                INSERT INTO Booking_Member (session_id, member_id, booking_date)
+                VALUES (%s, %s, NOW())
+            """, (session_id, swimmer_id))
+            mysql.connection.commit()
+            flash("Session booked successfully!", "success")
+        except Exception as e:
+            mysql.connection.rollback()
+            flash(f"Error processing session booking: {e}", "danger")
+
+    cur.close()
+    return redirect(url_for('swimmer_dashboard'))
 
 
 if __name__ == '__main__':
