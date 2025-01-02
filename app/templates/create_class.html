@@ -160,15 +160,21 @@
                 {% endfor %}
             </select><br>
         
-            <label for="lane_id">Lane:</label>
-            <select name="lane_id" id="lane_id" required> 
-                <option value="">Select a pool first</option>
-                <!--
-                {% for lane in lanes %}
-                <option value="{{ lane[0] }}">{{ lane[0] }} (Pool {{ lane[1] }})</option>
-                {% endfor %}
-                -->
-            </select><br>
+            <!-- Private Session: Single Lane -->
+            <div id="private-lane-container" style="display: none;">
+                <label for="single_lane_id">Lane (Private Session):</label>
+                <select name="single_lane_id" id="single_lane_id">
+                    <option value="">Select a pool first</option>
+                </select><br>
+            </div>
+
+            <!-- Group Session: Multiple Lane -->
+            <div id="group-lane-container" style="display: none;">
+                <label for="lane_ids">Lanes (Group Session):</label>
+                <select name="lane_ids" id="lane_ids" multiple>
+                    <option value="">Select a pool first</option>
+                </select><br>
+            </div>
         
             <label for="price">Price:</label>
             <input type="number" name="price" step="0.01" required><br>
@@ -176,8 +182,14 @@
             <label for="capacity">Capacity:</label>
             <input type="number" name="capacity" required><br>
         
-            <label for="category_level">Category Level (Group Session):</label>
-            <input type="text" name="category_level"><br>
+            <label for="category_level">Proficiency Level:</label>
+            <select name="category_level" id="category_level" required>
+                <option value="">--Select--</option>
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+            </select><br>
+            
 
             <label for="focus_area">Focus Area:</label>
             <textarea name="focus_area"></textarea><br>
@@ -236,6 +248,74 @@
             }
         });
     </script>
+
+<script>
+    const sessionTypeSelect     = document.getElementById('session_type');
+    const poolSelect            = document.getElementById('pool_id');
+    const privateLaneContainer  = document.getElementById('private-lane-container');
+    const groupLaneContainer    = document.getElementById('group-lane-container');
+    const privateLaneSelect     = document.getElementById('single_lane_id');
+    const groupLaneSelect       = document.getElementById('lane_ids');
+
+    // Toggle visibility when session type changes
+    sessionTypeSelect.addEventListener('change', function() {
+        const value = this.value;
+        if (value === 'group') {
+            // Show group-lane-container, hide private
+            groupLaneContainer.style.display = 'block';
+            privateLaneContainer.style.display = 'none';
+        } else if (value === 'private') {
+            // Show private-lane-container, hide group
+            privateLaneContainer.style.display = 'block';
+            groupLaneContainer.style.display = 'none';
+        } else {
+            // If no valid selection, hide both
+            privateLaneContainer.style.display = 'none';
+            groupLaneContainer.style.display = 'none';
+        }
+    });
+
+    // Whenever the pool changes, fetch the lanes
+    poolSelect.addEventListener('change', function () {
+        const poolId = this.value;
+        
+        // Clear existing options
+        privateLaneSelect.innerHTML = '<option value="">Select a pool first</option>';
+        groupLaneSelect.innerHTML   = '<option value="">Select a pool first</option>';
+
+        if (!poolId) return; // no pool selected
+
+        fetch(`/get_lanes/${poolId}`)
+            .then(response => response.json())
+            .then(data => {
+                // data is an array of lanes e.g. [{lane_id:1, pool_id:1}, {lane_id:2, pool_id:1},...]
+                
+                // Populate the single-lane select
+                privateLaneSelect.innerHTML = '';
+                data.forEach(lane => {
+                    const option = document.createElement('option');
+                    option.value = lane.lane_id;  // store just the lane_id
+                    option.textContent = `Lane ${lane.lane_id} (Pool ${lane.pool_id})`;
+                    privateLaneSelect.appendChild(option);
+                });
+
+                // Populate the multi-lane select
+                groupLaneSelect.innerHTML = '';
+                data.forEach(lane => {
+                    const option = document.createElement('option');
+                    // We need to store BOTH lane_id + pool_id for the group session
+                    option.value = `${lane.lane_id}-${lane.pool_id}`;
+                    option.textContent = `Lane ${lane.lane_id} (Pool ${lane.pool_id})`;
+                    groupLaneSelect.appendChild(option);
+                });
+            })
+            .catch(error => {
+                console.error('Error fetching lanes:', error);
+                privateLaneSelect.innerHTML = '<option value="">Error loading lanes</option>';
+                groupLaneSelect.innerHTML   = '<option value="">Error loading lanes</option>';
+            });
+    });
+</script>
     
 </body>
 </html>

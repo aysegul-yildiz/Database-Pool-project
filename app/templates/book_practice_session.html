@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register Practice Session</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #fefefe;
+            color: #333;
+        }
+
+        header {
+            background-color: #d7e3fc;
+            color: #444;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #c3daf7;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+        }
+
+        nav a {
+            margin-left: 1rem;
+            color: #444;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        nav a:hover {
+            border-bottom: 2px solid #888;
+        }
+
+        main {
+            padding: 2rem;
+            max-width: 900px;
+            margin: 2rem auto;
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            color: #6c7ae0;
+            margin-bottom: 1rem;
+            font-size: 1.6rem;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 0.5rem;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        label {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #444;
+        }
+
+        input, select, button {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        input:focus, select:focus {
+            border-color: #6c7ae0;
+            outline: none;
+            box-shadow: 0 0 5px rgba(108, 122, 224, 0.5);
+        }
+
+        button {
+            background-color: #6c7ae0;
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #5563d6;
+        }
+
+        footer {
+            text-align: center;
+            padding: 1rem;
+            background-color: #d7e3fc;
+            color: #444;
+            font-size: 0.85rem;
+            margin-top: 2rem;
+            border-top: 2px solid #c3daf7;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Welcome, {{ session['first_name'] }}</h1>
+        <nav>
+            <a href="/group_educational_sessions">Group Sessions</a>
+            <a href="/private_educational_sessions">Private Sessions</a>
+            <a href="/logout">Logout</a>
+        </nav>
+    </header>
+    
+    <main>
+        <h2>Register Practice Session</h2>
+        <form method="POST">
+            <label for="selected_date">Select Date:</label>
+            <input type="date" id="selected_date" name="selected_date" required>
+
+            <label for="start_time">Select Time:</label>
+            <select id="start_time" name="start_time" required>
+                {% for time in session_times %}
+                <option value="{{ time[0] }}">{{ time[0] }}</option>
+                {% endfor %}
+            </select>
+
+            <label for="end_time">End Time:</label>
+            <select id="end_time" name="end_time" required>
+                {% for time in session_times %}
+                <option value="{{ time[0] }}">{{ time[0] }}</option>
+                {% endfor %}
+            </select>
+
+             <label for="pool_id">Pool:</label>
+            <select name="pool_id" id="pool_id" required>
+                {% for pool in pools %}
+                <option value="{{ pool[0] }}">{{ pool[1] }}</option>
+                {% endfor %}
+            </select><br>
+        
+            <label for="lane_id">Lane:</label>
+            <select name="lane_id" id="lane_id" required> 
+                <option value="">Select a pool first</option>
+            </select><br>
+
+            <button type="submit">Register</button>
+        </form>
+    </main>
+
+    <!-- Script for retrieving pool lanes dynamically -->
+    <script>
+        document.getElementById('pool_id').addEventListener('change', function () {
+            const poolId = this.value;
+            const laneDropdown = document.getElementById('lane_id');
+    
+            // Clear existing lanes
+            laneDropdown.innerHTML = '<option value="">Loading...</option>';
+    
+            if (poolId) {
+                fetch(`/get_lanes/${poolId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        laneDropdown.innerHTML = ''; // Clear the dropdown
+                        if (data.error) {
+                            alert('Error fetching lanes: ' + data.error);
+                            return;
+                        }
+                        // Populate lanes dynamically
+                        data.forEach(lane => {
+                            const option = document.createElement('option');
+                            option.value = lane.lane_id;
+                            option.textContent = `Lane ${lane.lane_id} (Pool ${lane.pool_id})`;
+                            laneDropdown.appendChild(option);
+                        });
+                    })
+                    .catch(error => {
+                        alert('Error: ' + error);
+                        laneDropdown.innerHTML = '<option value="">Error loading lanes</option>';
+                    });
+            } else {
+                laneDropdown.innerHTML = '<option value="">Select a pool first</option>';
+            }
+        });
+    </script>
+    
+</body>
+</html>
