@@ -437,4 +437,32 @@ VALUES
 (19, 1, 2),
 (20, 1, 2);
 
+-- Inserting intermediate level past educational sessions
+INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id, session_fee)
+VALUES 
+('2024-12-25 10:00:00', '2024-12-25 11:00:00', NULL, 1, 1, 100.00), -- Session 21
+('2024-12-28 14:00:00', '2024-12-28 15:00:00', NULL, 1, 1, 120.00); -- Session 22
 
+SET @session_id1 = (SELECT session_id FROM Session WHERE start_time = '2024-12-25 10:00:00');
+SET @session_id2 = (SELECT session_id FROM Session WHERE start_time = '2024-12-28 14:00:00');
+
+INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
+VALUES 
+(@session_id1, 2, 'Intermediate', 'Endurance and Technique'), -- Session 21
+(@session_id2, 2, 'Intermediate', 'Dive and Glide');          -- Session 22
+
+-- Intermediate user with past educational session attendance
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('intermediate123', 'Judith', 'Doe', '5432109876', 'judith.doe@example.com', '1993-08-15', 'None', 'AB+');
+SET @new_user_id = LAST_INSERT_ID();
+INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
+VALUES (@new_user_id, 'Casual', 'Member', 'Intermediate', 'Gold');
+INSERT INTO Member (user_id, start_date, end_date, paid_private_sessions, paid_group_sessions, free_group_session_credits, eligible_discount)
+VALUES (@new_user_id, '2025-01-01', '2025-12-31', 0, 0, 0, FALSE);
+
+INSERT INTO Booked_Session (user_id, session_id)
+VALUES 
+(@new_user_id, 2), --  "Endurance and Technique" (inter)
+(@new_user_id, 4),  --  "Dive and Glide" (inter)
+(@new_user_id, @session_id1), -- Attended session on 25th Dec
+(@new_user_id, @session_id2); -- Attended session on 28th Dec

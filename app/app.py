@@ -1099,16 +1099,16 @@ def register_practice_session():
                 return redirect(url_for('swimmer_dashboard'))
 
             # Check if swimmer has attended at least one educational session
-          #  cur.execute("""
-          #      SELECT COUNT(*) 
-          #      FROM Booked_Session bs
-          #      JOIN Educational_Session es ON bs.session_id = es.session_id
-          #      WHERE bs.user_id = %s
-          #  """, (swimmer_id,))
-          #  if cur.fetchone()[0] == 0:
-          #      flash("You must attend at least one Educational Session before registering for a Practice Session.", "danger")
-          #      return redirect(url_for('swimmer_dashboard'))
-          #  """
+            cur.execute("""
+                SELECT COUNT(*) 
+                FROM Booked_Session bs
+                JOIN Educational_Session es ON bs.session_id = es.session_id
+                WHERE bs.user_id = %s
+            """, (swimmer_id,))
+            if cur.fetchone()[0] == 0:
+                flash("You must attend at least one Educational Session before registering for a Practice Session.", "danger")
+                return redirect(url_for('swimmer_dashboard'))
+            
     if request.method == 'POST':
         selected_date = request.form.get('selected_date')
         session_start_time = request.form.get('start_time')
