@@ -122,6 +122,17 @@
       <a href="/swimmer_dashboard">Back to Dashboard</a>
     </header>
     <main>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+          <div>
+              {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">
+                  {{ message }}
+              </div>
+              {% endfor %}
+          </div>
+      {% endif %}
+      {% endwith %}
       <table>
         <thead>
           <tr>
@@ -157,7 +168,7 @@
               <button disabled>This Session is Already Booked</button>
               {% else %}
               <!-- Booking form -->
-              <form method="post" action="/pay_for_session/{{ session[0] }}">
+              <form method="post" action="/pay_for_group_session/{{ session[0] }}">
                 <input
                   type="hidden"
                   name="session_id"

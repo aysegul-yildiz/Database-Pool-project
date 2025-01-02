@@ -122,6 +122,18 @@
       <a href="/swimmer_dashboard">Back to Dashboard</a>
     </header>
     <main>
+      <!-- Flash Messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+          <div>
+              {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">
+                  {{ message }}
+              </div>
+              {% endfor %}
+          </div>
+      {% endif %}
+      {% endwith %}
       <table>
         <thead>
           <tr>
@@ -141,31 +153,25 @@
         <tbody>
           {% for session in private_sessions %}
           <tr>
-            <td>{{ session[0] }}</td>
-            <td>{{ session[1] }}</td>
-            <td>{{ session[2] }}</td>
-            <td>{{ session[3] }}</td>
-            <td>{{ session[4] }}</td>
-            <td>{{ session[5] }}</td>
-            <td>{{ session[6] }}</td>
-            <td>{{ session[8] or 'No Ratings' }}</td>
-            <td>{{ session[9] }}</td>
-            <td>{{ session[10] }}</td>
+            <td>{{ session[0] }}</td> <!-- Session ID -->
+            <td>{{ session[1] }}</td> <!-- Category Level -->
+            <td>{{ session[2] }}</td> <!-- Start Time -->
+            <td>{{ session[3] }}</td> <!-- End Time -->
+            <td>{{ session[4] }}</td> <!-- Coach Name -->
+            <td>{{ session[5] }}</td> <!-- Pool Type -->
+            <td>{{ session[6] }}</td> <!-- Lane -->
+            <td>{{ session[8] or 'No Ratings' }}</td> <!-- Average Rating -->
+            <td>{{ session[9] }}</td> <!-- Remainder Capacity -->
+            <td>{{ session[7] }} TL</td> <!-- Price -->
             <td>
-              {% if session[7] == 1 %}
-              <!-- Session is already booked -->
-              <button disabled>This Session is Already Booked</button>
-              {% else %}
-              <!-- Booking form -->
-              <form method="post" action="/pay_for_session/{{ session[0] }}">
-                <input
-                  type="hidden"
-                  name="session_id"
-                  value="{{ session[0] }}"
-                />
-                <button type="submit">Book Session</button>
-              </form>
-              {% endif %}
+                {% if session[10] == 0 %}
+                <button disabled>This Session is Already Booked</button>
+                {% else %}
+                <form method="post" action="/pay_for_private_session/{{ session[0] }}">
+                    <input type="hidden" name="session_id" value="{{ session[0] }}" />
+                    <button type="submit">Book Session</button>
+                </form>
+                {% endif %}
             </td>
           </tr>
           {% endfor %}

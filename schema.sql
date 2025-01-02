@@ -87,8 +87,9 @@ CREATE TABLE Transaction (
     transaction_id INT AUTO_INCREMENT PRIMARY KEY,
     swimmer_id INT NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
-    transaction_type ENUM('Add Balance', 'Session Payment') NOT NULL,
+    transaction_type ENUM('Add Balance', 'Session Payment', 'Loyalty Reward') NOT NULL,
     transaction_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    notes VARCHAR(255), -- Additional information (e.g., "Earned free group session")
     FOREIGN KEY (swimmer_id) REFERENCES Swimmer(user_id) ON DELETE CASCADE
 );
 
@@ -97,8 +98,13 @@ CREATE TABLE Member (
     user_id INT PRIMARY KEY,
     start_date DATE,
     end_date DATE,
+    paid_private_sessions INT DEFAULT 0, -- Number of private sessions paid
+    paid_group_sessions INT DEFAULT 0, -- Number of group sessions paid
+    eligible_discount BOOLEAN DEFAULT FALSE, -- Eligibility for discounts
+    free_group_session_credits INT DEFAULT 0, -- Number of free group sessions earned
     FOREIGN KEY (user_id) REFERENCES Swimmer(user_id) ON DELETE CASCADE
 );
+
 CREATE TABLE NonMember (
     user_id INT PRIMARY KEY,
     visit_count INT,
@@ -265,8 +271,8 @@ INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
 VALUES (1, 'Competitive', 'Member', 'Advanced', 'Gold');
 
 -- Insert into the Member table (using the user_id from the Swimmer table)
-INSERT INTO Member (user_id, start_date, end_date)
-VALUES (1, '2025-01-01', '2025-12-31');
+INSERT INTO Member (user_id, start_date, end_date, paid_private_sessions, paid_group_sessions, free_group_session_credits, eligible_discount)
+VALUES (1, '2025-01-01', '2025-12-31', 0, 0, 0, FALSE);
 
 -- Insert into the Pool table
 INSERT INTO Pool (pool_type, depth, length, width, capacity)
@@ -280,6 +286,7 @@ VALUES ('Olympic', 2.00, 50.00, 25.00, 100),
 INSERT INTO Lane (lane_id, pool_id)
 VALUES 
 (1, 1),
+(1, 2),
 (2, 1),
 (3, 1),
 (4, 1),
@@ -311,19 +318,19 @@ VALUES (2, 10, 'Morning Shift', '123 Coach Street');
 INSERT INTO Coach (user_id, specialization)
 VALUES (2, 'Swimming Techniques');
 
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('securePass456', 'Jane', 'Doe', '9876543210', 'jane.doe@example.com', '1995-07-20', 'None', 'B+');
+
+INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
+VALUES (3, 'Casual', 'Member', 'Beginner', 'Silver');
+
+INSERT INTO Member (user_id, start_date, end_date, paid_private_sessions, paid_group_sessions, free_group_session_credits, eligible_discount)
+VALUES (3, '2025-01-01', '2025-12-31', 0, 0, 0, FALSE);
 
 -- Insert into the User table for Admin
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
 VALUES ('adminPass123', 'Admin', 'User', '1234567890', 'admin@example.com', NULL, NULL, NULL);
 
-INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('securePass456', 'Jane', 'Doe', '9876543210', 'jane.doe@example.com', '1995-07-20', 'None', 'B+');
-
-INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
-VALUES (4, 'Casual', 'Member', 'Beginner', 'Silver');
-
-INSERT INTO Member (user_id, start_date, end_date)
-VALUES (4, '2025-01-01', '2025-12-31');
 
 -- Insert into the Admin table
 INSERT INTO Admin (user_id, admin_password)
@@ -332,22 +339,38 @@ VALUES (LAST_INSERT_ID(), 'adminPass123');
 INSERT INTO Balance (swimmer_id, current_balance)
 VALUES 
 (1, 500.00),  -- John Doe's initial balance
-(4, 100.00);  -- Jane Doe's initial balance
+(3, 100.00);  -- Jane Doe's initial balance
 
-INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date)
+INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date,notes)
 VALUES 
-(1, 500.00, 'Add Balance', '2025-01-01 08:00:00'),  -- John Doe adds balance
-(4, 100.00, 'Add Balance', '2025-01-02 10:00:00');  -- Jane Doe adds balance
+(1, 500.00, 'Add Balance', '2025-01-01 08:00:00', ''),  -- John Doe adds balance
+(3, 100.00, 'Add Balance', '2025-01-02 10:00:00', '');  -- Jane Doe adds balance
 
 
 -- Insert into the Session table
 INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id, session_fee)
 VALUES 
-('2024-01-01 08:00:00', '2024-01-01 09:00:00', NULL, 1, 1, 100.00),
-('2024-01-01 10:00:00', '2024-01-01 11:00:00', NULL, 1, 1, 120.00),
-('2024-01-01 14:00:00', '2024-01-01 15:00:00', NULL, 1, 1, 150.00),
-('2025-01-01 18:30:00', '2025-01-01 19:30:00', NULL, 1, 1, 200.00),
-('2025-09-01 14:00:00', '2025-09-01 15:00:00', NULL, 1, 1, 180.00);
+('2025-01-01 08:00:00', '2025-01-01 09:00:00', NULL, 1, 1, 100.00),
+('2025-01-02 10:00:00', '2025-01-02 11:00:00', NULL, 1, 1, 120.00),
+('2025-01-03 14:00:00', '2025-01-03 15:00:00', NULL, 1, 1, 150.00),
+('2025-01-04 18:30:00', '2025-01-04 19:30:00', NULL, 1, 1, 200.00),
+('2025-02-01 14:00:00', '2025-02-01 15:00:00', NULL, 1, 1, 180.00),
+('2025-02-01 08:00:00', '2025-02-01 09:00:00', NULL, 1, 2, 200.00),
+('2025-02-02 10:00:00', '2025-02-02 11:00:00', NULL, 1, 2, 320.00),
+('2025-02-01 14:00:00', '2025-02-01 15:00:00', NULL, 1, 2, 350.00),
+('2025-03-01 18:30:00', '2025-03-01 19:30:00', NULL, 1, 2, 400.00),
+('2025-09-01 14:00:00', '2025-09-01 15:00:00', NULL, 1, 2, 280.00),
+('2025-05-01 08:00:00', '2025-05-01 09:00:00', NULL, 1, 1, 100.00),
+('2025-06-02 10:00:00', '2025-06-02 11:00:00', NULL, 1, 1, 120.00),
+('2025-06-03 14:00:00', '2025-06-03 15:00:00', NULL, 1, 1, 150.00),
+('2025-07-04 18:30:00', '2025-07-04 19:30:00', NULL, 1, 1, 200.00),
+('2025-08-01 14:00:00', '2025-08-01 15:00:00', NULL, 1, 1, 380.00),
+('2025-08-01 08:00:00', '2025-08-01 09:00:00', NULL, 1, 2, 500.00),
+('2025-02-10 10:00:00', '2025-02-10 11:00:00', NULL, 1, 2, 420.00),
+('2025-02-11 14:00:00', '2025-02-11 15:00:00', NULL, 1, 2, 350.00),
+('2025-03-12 18:30:00', '2025-01-12 19:30:00', NULL, 1, 2, 400.00),
+('2025-09-02 14:00:00', '2025-09-02 15:00:00', NULL, 1, 2, 480.00);
+
 
 -- Insert into the Educational_Session table
 INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
@@ -356,21 +379,62 @@ VALUES
 (2, 2, 'Intermediate', 'Endurance and Technique'),
 (3, 2, 'Advanced', 'Speed and Agility Training'),
 (4, 2, 'Intermediate', 'Dive and Glide'),
-(5, 2, 'Advanced', 'Sprint Techniques');
+(5, 2, 'Advanced', 'Sprint Techniques'),
+(6, 2, 'Beginner', 'Basic Swimming Techniques'),
+(7, 2, 'Beginner', 'Endurance and Technique'),
+(8, 2, 'Advanced', 'Speed and Agility Training'),
+(9, 2, 'Advanced', 'Dive and Glide'),
+(10, 2, 'Advanced', 'Sprint Techniques'),
+(11, 2, 'Beginner', 'Basic Swimming Techniques'),
+(12, 2, 'Beginner', 'Endurance and Technique'),
+(13, 2, 'Advanced', 'Speed and Agility Training'),
+(14, 2, 'Beginner', 'Dive and Glide'),
+(15, 2, 'Advanced', 'Sprint Techniques'),
+(16, 2, 'Beginner', 'Basic Swimming Techniques'),
+(17, 2, 'Beginner', 'Endurance and Technique'),
+(18, 2, 'Advanced', 'Speed and Agility Training'),
+(19, 2, 'Advanced', 'Dive and Glide'),
+(20, 2, 'Advanced', 'Sprint Techniques');
+
+
 
 -- Insert into the Group_Session table
 INSERT INTO Group_Session (session_id, capacity, default_cost)
 VALUES 
 (1, 10, 400.00),
 (2, 8, 500.00),
-(3, 12, 300.00);
+(3, 12, 300.00),
+(4, 10, 400.00),
+(6, 8, 500.00),
+(7, 12, 300.00);
+
 
 -- Insert into the Group_Session_Lane table
 INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id)
 VALUES 
 (1, 1, 1),
 (2, 1, 1),
-(3, 1, 1);
+(3, 1, 1),
+(4, 1, 1),
+(6, 1, 2),
+(7, 1, 2);
 
+-- Insert remaining sessions into Private_Session
+INSERT INTO Private_Session (session_id, lane_id, pool_id)
+VALUES
+(5, 1, 1),
+(8, 1, 2),
+(9, 1, 2),
+(10, 1, 2),
+(11, 1, 1),
+(12, 1, 1),
+(13, 1, 1),
+(14, 1, 1),
+(15, 1, 1),
+(16, 1, 2),
+(17, 1, 2),
+(18, 1, 2),
+(19, 1, 2),
+(20, 1, 2);
 
 

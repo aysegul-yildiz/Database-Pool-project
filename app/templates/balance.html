@@ -95,6 +95,18 @@
         <a href="/swimmer_dashboard">Back to Dashboard</a>
     </header>
     <main>
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div>
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% endwith %}
         <div class="balance-display">
             <h1>Current Balance: {{ current_balance }} TL</h1>
         </div>
@@ -107,6 +119,7 @@
                         <th>Date</th>
                         <th>Amount</th>
                         <th>Type</th>
+                        <th>Notes</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -115,6 +128,7 @@
                         <td>{{ transaction[0] }}</td> <!-- transaction_date -->
                         <td>{{ transaction[1] }} TL</td> <!-- amount -->
                         <td>{{ transaction[2] }}</td> <!-- transaction_type -->
+                        <td>{{ transaction[3] }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
