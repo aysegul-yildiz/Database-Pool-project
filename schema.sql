@@ -22,6 +22,7 @@ CREATE TABLE Pool (
     width DECIMAL(5,2),
     capacity INT
 );
+
 CREATE TABLE Lane (
     lane_id INT,
     pool_id INT,
@@ -43,6 +44,18 @@ CREATE TABLE Pool_Staff (
     address VARCHAR(255),
     FOREIGN KEY (user_id) REFERENCES User(user_id) ON DELETE CASCADE
 );
+
+CREATE TABLE Shift (
+    shift_id INT AUTO_INCREMENT PRIMARY KEY,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL
+);
+
+-- Updated Pool_Staff to reference Shift
+ALTER TABLE Pool_Staff
+ADD COLUMN shift_id INT,
+ADD FOREIGN KEY (shift_id) REFERENCES Shift(shift_id) ON DELETE SET NULL;
+
 CREATE TABLE Coach (
     user_id INT PRIMARY KEY,
     specialization VARCHAR(255),
@@ -92,7 +105,6 @@ CREATE TABLE NonMember (
     FOREIGN KEY (user_id) REFERENCES Swimmer(user_id) ON DELETE CASCADE
 );
 
-
 CREATE TABLE Session (
     session_id INT AUTO_INCREMENT PRIMARY KEY,
     start_time DATETIME,
@@ -101,7 +113,12 @@ CREATE TABLE Session (
     lane_id INT,
     pool_id INT,
     session_fee DECIMAL(10,2) DEFAULT 0.00 NOT NULL,
-    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)  ON DELETE CASCADE
+    FOREIGN KEY (lane_id, pool_id) REFERENCES Lane(lane_id, pool_id)  ON DELETE CASCADE,
+    CONSTRAINT chk_pool_has_lifeguard CHECK ( -- added constraint of having an assigned lifeguard to create a session on that pool
+        EXISTS (
+            SELECT 1 FROM Guards WHERE Guards.pool_id = pool_id
+        )
+    )
 );
 
 CREATE TABLE Educational_Session (
@@ -201,7 +218,43 @@ CREATE TABLE Comment (
     FOREIGN KEY (session_id) REFERENCES Session(session_id)  ON DELETE CASCADE
 );
 
+-- Add the new column to track if the pool has lifeguards
+ALTER TABLE Pool
+ADD COLUMN has_lifeguard BOOLEAN NOT NULL DEFAULT FALSE;
 
+-- Change the delimiter to avoid conflict
+DELIMITER //
+
+-- Trigger to update has_lifeguard based on Guards table insertion
+CREATE TRIGGER update_has_lifeguard 
+AFTER INSERT ON Guards
+FOR EACH ROW
+BEGIN
+    UPDATE Pool 
+    SET has_lifeguard = TRUE 
+    WHERE pool_id = NEW.pool_id;
+END;
+//
+
+-- Trigger to remove has_lifeguard when Guards table rows are deleted
+CREATE TRIGGER remove_has_lifeguard 
+AFTER DELETE ON Guards
+FOR EACH ROW
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 
+        FROM Guards 
+        WHERE pool_id = OLD.pool_id
+    ) THEN
+        UPDATE Pool 
+        SET has_lifeguard = FALSE 
+        WHERE pool_id = OLD.pool_id;
+    END IF;
+END;
+//
+
+-- Revert the delimiter back to the default
+DELIMITER ;
 
 -- Insert into the User table
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)

@@ -284,30 +284,27 @@ def get_lanes(pool_id):
 def create_class():
     if request.method == 'POST':
         try:
-            # 1) Grab fields from form:
+            # grab fields from form:
+            session_type = request.form.get('session_type', None)  # 'group' or 'private'
             coach_id = request.form['coach_id']
             start_time = request.form['start_time']
             end_time = request.form['end_time']
             pool_id = request.form['pool_id']
-            lane_id = request.form['lane_id']
-            price = request.form['price']    # <-- Not in schema, you may need to store it as "fee"
-            capacity = request.form['capacity'] 
+
+            single_lane_id = request.form.get('single_lane_id', None)
+            multiple_lanes = request.form.getlist('lane_ids')  # format looks like this: ["1-1","2-1"]
+            
+            session_fee = request.form.get('price')    # <-- Not in schema, you may need to store it Habibe pushed changes on that check it
+            capacity = request.form.get('capacity')  # only for session_type: group            
             category_level = request.form.get('category_level', None)
             focus_area = request.form.get('focus_area', None)  
             min_age = request.form.get('min_age', None)
             max_age = request.form.get('max_age', None)
             gender_restriction = request.form.get('gender_restriction', None)
             
-            # NEW: session_type
-            session_type = request.form.get('session_type', None)  # 'group' or 'private'
-
-            # 2) Validate times and check coach
             cur = mysql.connection.cursor(DictCursor)
 
-            # If using datetime-local in HTML, you get "YYYY-MM-DDTHH:MM". 
-            # Might need to transform to "YYYY-MM-DD HH:MM:SS" 
-            # e.g. start_time.replace("T", " ") if your date parsing complains.
-            # For example:
+            #Validate times and check coach
             start_time_parsed = start_time.replace("T"," ")  # "2024-01-01 08:00"
             end_time_parsed = end_time.replace("T"," ")
 
@@ -326,39 +323,64 @@ def create_class():
                 cur.close()
                 return render_template('create_class.html')
 
-            # 3) Check if there is time overlap in the same pool/lane
-            cur.execute("""
-                SELECT COUNT(*) AS overlap_count 
-                FROM Session
-                WHERE pool_id = %s AND lane_id = %s
-                  AND (
-                        (%s BETWEEN start_time AND end_time)
-                        OR (%s BETWEEN start_time AND end_time)
-                        OR (start_time BETWEEN %s AND %s)
-                     )
-            """, (pool_id, lane_id, start_time_parsed, end_time_parsed,
-                  start_time_parsed, end_time_parsed))
-            overlap = cur.fetchone()
-            if overlap['overlap_count'] > 0:
-                flash("The session overlaps with an existing one!", "danger")
-                return render_template('create_class.html')
+            lane_id = single_lane_id
+            # Check if there is time overlap in the same pool/lane
+            if session_type == 'private':
+                cur.execute("""
+                    SELECT COUNT(*) AS overlap_count 
+                    FROM Session
+                    WHERE pool_id = %s AND lane_id = %s
+                    AND (
+                            (%s BETWEEN start_time AND end_time)
+                            OR (%s BETWEEN start_time AND end_time)
+                            OR (start_time BETWEEN %s AND %s)
+                        )
+                """, (pool_id, lane_id, start_time_parsed, end_time_parsed,
+                    start_time_parsed, end_time_parsed))
+            elif session_type == 'group':
+                lanes_to_check = [int(item.split('-')[0]) for item in multiple_lanes]
 
-            # 4) Insert into Session
+                if not lanes_to_check:
+                    flash("No lanes selected for group session!", "danger")
+                    return render_template('create_class.html', pools=[], lanes=[])
+                
+                lanePlaceholders = ', '.join(['%s'] * len(lanes_to_check))
+                query = f"""
+                    SELECT COUNT(*) AS overlap_count
+                    FROM Session s
+                    LEFT JOIN Group_Session_Lane gsl ON s.session_id = gsl.session_id
+                    WHERE s.pool_id = %s
+                      AND gsl.lane_id IN ({lanePlaceholders})
+                      AND (
+                            (%s BETWEEN s.start_time AND s.end_time)
+                            OR (%s BETWEEN s.start_time AND s.end_time)
+                            OR (s.start_time BETWEEN %s AND %s)
+                         )
+                """
+                cur.execute(query, (pool_id, *lanes_to_check, start_time_parsed, end_time_parsed, start_time_parsed, end_time_parsed))
+
+                overlap = cur.fetchone()
+                if overlap['overlap_count'] > 0:
+                    flash("The session overlaps with an existing one!", "danger")
+                    return render_template('create_class.html')
+
+            # perform necessary insertions:
+            # may possibly need  "price"/ "fee", add that column if needed.
+            # insert into Session
+            lane_id_for_session = None if session_type == 'group' else single_lane_id # Sets session lane_id to null if it is a group session
             cur.execute("""
                 INSERT INTO Session (start_time, end_time, lane_id, pool_id, session_fee)
                 VALUES (%s, %s, %s, %s, %s)
-            """, (start_time_parsed, end_time_parsed, lane_id, pool_id, price))
+            """, (start_time_parsed, end_time_parsed, lane_id, pool_id, session_fee))
             session_id = cur.lastrowid
 
-            # 5) Insert into Educational_Session
-            #    (You have category_level, focus_area in your schema. 
-            #     Possibly you rename "price" -> "fee" or add that column if needed.)
+            # insert into Educational_Session
             cur.execute("""
                 INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
                 VALUES (%s, %s, %s, %s)
             """, (session_id, coach_id, category_level, focus_area))
 
-            # 6) Insert either into Group_Session or Private_Session
+            # Insert either into Group_Session or Private_Session
             if session_type == 'group':
                 # For a Group Session, insert capacity
                 cur.execute("""
@@ -366,11 +388,22 @@ def create_class():
                     VALUES (%s, %s)
                 """, (session_id, capacity))
 
-                # If you want multi-lane for group session, you would also do:
-                # cur.execute("INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id) ...")
-                # Possibly let the user pick multiple lanes in your form.
+                for item in multiple_lanes:
+                    lane_id, pool_id = map(int, item.split('-'))
+                    cur.execute(
+                        """
+                        INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id)
+                        VALUES (%s, %s, %s)
+                        """,
+                        (session_id, lane_id, pool_id)
+                    )
 
             elif session_type == 'private':
+                if not single_lane_id:
+                    flash("Must pick a lane for a Private Session!", "danger")
+                    cur.close()
+                    return render_template('create_class.html', pools=[], lanes=[])
+
                 # For a Private Session, store the single lane/pool in Private_Session
                 cur.execute("""
                     INSERT INTO Private_Session (session_id, lane_id, pool_id)
@@ -381,7 +414,7 @@ def create_class():
                 flash("You must choose a valid session type (Group or Private).", "danger")
                 return render_template('create_class.html')
 
-            # 7) Commit all
+            # Commit all
             mysql.connection.commit()
             flash("Class created successfully!", "success")
 
@@ -858,8 +891,6 @@ def coach_dashboard():
         comments=comments
     )
 
-
-
 @app.route('/lifeguard_dashboard')
 def lifeguard_dashboard():
     if 'loggedin' not in session or session.get('user_type') != 'Lifeguard':
@@ -950,35 +981,82 @@ def register_practice_session():
 
     swimmer_id = session['userid']
 
+    with mysql.connection.cursor() as cur:
+            # Fetch swimmer's proficiency level
+            cur.execute("""
+                SELECT proficiency 
+                FROM Swimmer 
+                WHERE user_id = %s
+            """, (swimmer_id,))
+            result = cur.fetchone()
+
+            if not result:
+                flash("Swimmer not found!", "danger")
+                return redirect(url_for('swimmer_dashboard'))
+
+            proficiency = result[0]
+
+            # Check if the swimmer is allowed to register for practice sessions
+            if proficiency.lower() == 'beginner':
+                flash("Beginner-level swimmers cannot register for unsupervised practice sessions.", "danger")
+                return redirect(url_for('swimmer_dashboard'))
+
     if request.method == 'POST':
         selected_date = request.form.get('selected_date')
         session_start_time = request.form.get('start_time')
+        session_end_time = request.form.get('end_time')
         lane_id = request.form.get('lane_id')
         pool_id = request.form.get('pool_id')
         practice_type = request.form.get('practice_type')
 
         try:
             with mysql.connection.cursor() as cur:
+                # Check if the pool and lane are already booked for the selected time
+                cur.execute("""
+                    SELECT COUNT(*) FROM Session
+                    WHERE pool_id = %s AND lane_id = %s
+                      AND (
+                        (%s BETWEEN start_time AND end_time)
+                        OR (%s BETWEEN start_time AND end_time)
+                        OR (start_time BETWEEN %s AND %s)
+                      )
+                """, (
+                    pool_id,
+                    lane_id,
+                    f"{selected_date} {session_start_time}",
+                    f"{selected_date} {session_end_time}",
+                    f"{selected_date} {session_start_time}",
+                    f"{selected_date} {session_end_time}",
+                ))
+                overlap_count = cur.fetchone()[0]
+
+                if overlap_count > 0:
+                    flash("The selected pool and lane are already booked for the chosen time. Please choose another time or lane.", "danger")
+                    return redirect(url_for('register_practice_session'))
+
+                # Insert into Session table
+                cur.execute("""
+                    INSERT INTO Session (start_time, end_time, lane_id, pool_id)
+                    VALUES (%s, %s, %s, %s)
+                """, (
+                    f"{selected_date} {session_start_time}",
+                    f"{selected_date} {session_end_time}",
+                    lane_id,
+                    pool_id
+                ))
+                session_id = cur.lastrowid  # Get the session_id of the inserted session
+
                 # Insert the new practice session
                 cur.execute("""
                     INSERT INTO Practice_Session (session_id, practice_type) 
-                    VALUES (
-                        (SELECT session_id FROM Session 
-                         WHERE start_time = %s AND lane_id = %s AND pool_id = %s), 
-                        %s
-                    )
-                """, (f"{selected_date} {session_start_time}", lane_id, pool_id, practice_type))
+                    VALUES ( %s, %s )
+                """, (session_id, practice_type))
 
                 # Book the session for the swimmer
                 cur.execute("""
                     INSERT INTO Booking_Member (session_id, member_id, booking_date) 
-                    VALUES (
-                        (SELECT session_id FROM Session 
-                         WHERE start_time = %s AND lane_id = %s AND pool_id = %s), 
-                        %s, 
-                        %s
-                    )
-                """, (f"{selected_date} {session_start_time}", lane_id, pool_id, swimmer_id, selected_date))
+                    VALUES (%s, %s, %s)
+                """, (session_id, swimmer_id, selected_date))
 
                 mysql.connection.commit()
                 flash("Practice session registered successfully!", "success")
@@ -1008,6 +1086,13 @@ def register_practice_session():
             FROM Session
         """)
         session_times = cur.fetchall()
+
+     # On GET, fetch pool/lane data for dropdowns
+    cur = mysql.connection.cursor()
+    cur.execute("SELECT pool_id, pool_type FROM Pool")
+    pools = cur.fetchall()
+    cur.execute("SELECT lane_id, pool_id FROM Lane")
+    lanes = cur.fetchall()
 
     return render_template(
         'book_practice_session.html',
