@@ -20,7 +20,9 @@ CREATE TABLE Pool (
     depth DECIMAL(5,2),
     length DECIMAL(5,2),
     width DECIMAL(5,2),
-    capacity INT
+    capacity INT,
+    CHECK (depth > 0 AND length > 0 AND width > 0 AND capacity > 0)
+
 );
 
 CREATE TABLE Lane (
@@ -31,7 +33,7 @@ CREATE TABLE Lane (
 );
 CREATE TABLE Swimmer (
     user_id INT PRIMARY KEY,
-    role VARCHAR(50),
+    role VARCHAR(50), 
     access_level VARCHAR(50),
     proficiency VARCHAR(50),
     membership_type VARCHAR(50),
@@ -40,21 +42,23 @@ CREATE TABLE Swimmer (
 CREATE TABLE Pool_Staff (
     user_id INT PRIMARY KEY,
     experience_year INT,
-    shift_schedule VARCHAR(255),
     address VARCHAR(255),
     FOREIGN KEY (user_id) REFERENCES User(user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE Shift (
     shift_id INT AUTO_INCREMENT PRIMARY KEY,
+    shift_type VARCHAR(30) NOT NULL,
     start_time TIME NOT NULL,
-    end_time TIME NOT NULL
+    end_time TIME NOT NULL,
+    UNIQUE (shift_type, start_time, end_time),
+    CHECK (start_time < end_time)
 );
 
 -- Updated Pool_Staff to reference Shift
-ALTER TABLE Pool_Staff
-ADD COLUMN shift_id INT,
-ADD FOREIGN KEY (shift_id) REFERENCES Shift(shift_id) ON DELETE SET NULL;
+-- ALTER TABLE Pool_Staff
+-- ADD COLUMN shift_id INT,
+-- ADD FOREIGN KEY (shift_id) REFERENCES Shift(shift_id) ON DELETE SET NULL;
 
 CREATE TABLE Coach (
     user_id INT PRIMARY KEY,
@@ -69,10 +73,14 @@ CREATE TABLE Lifeguard (
 -- LİFEHUARD ANS POOL HAVE M-M RELATIONSHIP
 CREATE TABLE Guards (
     pool_id INT,
-    lifeguard_id INT,
-    PRIMARY KEY (pool_id, lifeguard_id),
+    user_id INT,
+    shift_id INT,
+    assignment_date DATE,
+    PRIMARY KEY (pool_id, user_id),
     FOREIGN KEY (pool_id) REFERENCES Pool(pool_id) ON DELETE CASCADE,
-    FOREIGN KEY (lifeguard_id) REFERENCES Lifeguard(user_id) ON DELETE CASCADE
+    FOREIGN KEY (user_id) REFERENCES Lifeguard(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (shift_id) REFERENCES Shift(shift_id) ON DELETE CASCADE,
+    UNIQUE (pool_id, user_id, shift_id, assignment_date)
 );
 
 CREATE TABLE Balance (
@@ -247,13 +255,15 @@ CREATE TRIGGER remove_has_lifeguard
 AFTER DELETE ON Guards
 FOR EACH ROW
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 
-        FROM Guards 
-        WHERE pool_id = OLD.pool_id
-    ) THEN
-        UPDATE Pool 
-        SET has_lifeguard = FALSE 
+    DECLARE remaining_assignments INT;
+
+    SELECT COUNT(*) INTO remaining_assignments
+    FROM Guards
+    WHERE pool_id = OLD.pool_id;
+
+    IF remaining_assignments = 0 THEN
+        UPDATE Pool
+        SET has_lifeguard = FALSE
         WHERE pool_id = OLD.pool_id;
     END IF;
 END;
@@ -311,8 +321,8 @@ INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, me
 VALUES ('coachPass123', 'Alice', 'Smith', '0987654321', 'alice.smith@example.com', '1985-07-20', 'None', 'A+');
 
 -- Step 2: Insert into the Pool_Staff table (using the user_id from the User table)
-INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
-VALUES (2, 10, 'Morning Shift', '123 Coach Street');
+INSERT INTO Pool_Staff (user_id, experience_year, address)
+VALUES (2, 10, '123 Coach Street');
 
 -- Step 3: Insert into the Coach table (using the user_id from the Pool_Staff table)
 INSERT INTO Coach (user_id, specialization)
@@ -461,3 +471,69 @@ VALUES
 (3, 21, 4, '2024-11-20 11:00:00'), -- Attended session on 25th Dec
 (4, 22, 4, '2024-12-11 11:00:00'); -- Attended session on 28th Dec
  
+
+-- Insert Shift Types
+INSERT INTO Shift (shift_type, start_time, end_time)
+VALUES ('Morning', '2025-01-01 06:00:00', '2025-01-01 14:00:00');
+SET @shift_id_morning = LAST_INSERT_ID();
+
+INSERT INTO Shift (shift_type, start_time, end_time)
+VALUES ('Afternoon', '2025-01-01 14:00:00', '2025-01-01 22:00:00');
+SET @shift_id_afternoon = LAST_INSERT_ID();
+
+INSERT INTO Shift (shift_type, start_time, end_time)
+VALUES ('Evening', '2025-01-01 22:00:00', '2025-01-02 06:00:00');
+SET @shift_id_evening = LAST_INSERT_ID();
+
+-- Insert users
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('lifeguardPass123', 'Emily', 'Brown', '1112223333', 'emily.brown@example.com', '1995-03-15', 'None', 'O+');
+SET @user_emily = LAST_INSERT_ID();
+
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('lifeguardPass456', 'Michael', 'Johnson', '4445556666', 'michael.johnson@example.com', '1992-07-10', 'None', 'A-');
+SET @user_michael = LAST_INSERT_ID();
+
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('lifeguardPass789', 'Sophia', 'Williams', '7778889999', 'sophia.williams@example.com', '1998-11-25', 'None', 'B+');
+SET @user_sophia = LAST_INSERT_ID();
+
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('lifeguardPass101', 'Liam', 'Davis', '1234567891', 'liam.davis@example.com', '1990-12-05', 'None', 'AB-');
+SET @user_liam = LAST_INSERT_ID();
+
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES ('lifeguardPass102', 'Olivia', 'Miller', '9876543211', 'olivia.miller@example.com', '1997-05-20', 'None', 'O-');
+SET @user_olivia = LAST_INSERT_ID();
+
+-- Insert pool staff
+INSERT INTO Pool_Staff (user_id, experience_year, address)
+VALUES 
+(@user_emily,   5,  '123 Elm Street'),
+(@user_michael, 8,  '456 Oak Avenue'),
+(@user_sophia,  3,  '789 Pine Lane'),
+(@user_liam,    10, '101 Maple Road'),
+(@user_olivia,  7,  '202 Cedar Drive');
+
+-- Insert lifeguards
+INSERT INTO Lifeguard (user_id, certification_level)
+VALUES
+(@user_emily,   'Intermediate'),
+(@user_michael, 'Advanced'),
+(@user_sophia,  'Beginner'),
+(@user_liam,    'Expert'),
+(@user_olivia,  'Intermediate');
+
+-- Assign 
+INSERT INTO Guards (pool_id, user_id, shift_id, assignment_date)
+VALUES 
+(1, @user_emily,   @shift_id_morning,   '2025-01-01'),
+(2, @user_michael, @shift_id_afternoon, '2025-01-02'),
+(3, @user_sophia,  @shift_id_evening,   '2025-01-03'),
+(4, @user_liam,    @shift_id_morning,   '2025-01-04'),
+(5, @user_olivia,  @shift_id_afternoon, '2025-01-05');
+
+-- Pool is now parallel with lifeguard assignments
+UPDATE Pool
+SET has_lifeguard = TRUE
+WHERE pool_id IN (1, 2, 3, 4, 5);
