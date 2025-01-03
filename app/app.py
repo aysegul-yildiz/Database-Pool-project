@@ -1326,7 +1326,7 @@ def register_practice_session():
                 SELECT COUNT(*) 
                 FROM Booking_Member bm
                 JOIN Educational_Session es ON bm.session_id = es.session_id
-                WHERE bm.user_id = %s
+                WHERE bm.member_id = %s
             """, (swimmer_id,))
             if cur.fetchone()[0] == 0:
                 flash("You must attend at least one Educational Session before registering for a Practice Session.", "danger")
