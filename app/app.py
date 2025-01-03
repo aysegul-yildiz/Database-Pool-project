@@ -78,7 +78,6 @@ def login():
                     session['first_name'] = user[1]
                     session['email'] = user[2]
                     session['user_type'] = user_type
-                    flash(f'Logged in as {user_type} successfully!', 'success')
 
                     # Redirect to respective dashboard
                     if user_type == "Admin":
@@ -1082,7 +1081,6 @@ def lifeguard_dashboard():
 @app.route('/logout')
 def logout():
     session.clear()
-    flash("You have been logged out.", "success")
     return redirect(url_for('login'))
 
 ######### SWIMMER DASHBOARD ROUTE ###########
