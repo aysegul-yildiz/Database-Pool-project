@@ -284,87 +284,31 @@ END;
 -- Revert the delimiter back to the default
 DELIMITER ;
 
--- Insert into the User table
+
+-- Insert Users for the swimmers
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('securePass123', 'John', 'Doe', '1234567890', 'john.doe@example.com', '1990-05-15', 'None', 'O+');
-
--- Insert into the Swimmer table (using the user_id from the User table)
-INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
-VALUES (1, 'Competitive', 'Member', 'Advanced', 'Gold');
-
--- Insert into the Member table (using the user_id from the Swimmer table)
-INSERT INTO Member (user_id, start_date, end_date, paid_private_sessions, paid_group_sessions, free_group_session_credits, eligible_discount)
-VALUES (1, '2025-01-01', '2025-12-31', 0, 0, 0, FALSE);
-
--- Insert into the Pool table
-INSERT INTO Pool (pool_type, depth, length, width, capacity)
-VALUES ('Olympic', 2.00, 50.00, 25.00, 100),
-('Training', 1.50, 30.00, 15.00, 60),
-('Kids', 0.90, 20.00, 10.00, 40),
-('Diving', 5.00, 20.00, 15.00, 20),
-('Therapy', 1.00, 15.00, 10.00, 15);
-
--- Insert into the Lane table
-INSERT INTO Lane (lane_id, pool_id)
 VALUES 
-(1, 1),
-(1, 2),
-(2, 1),
-(3, 1),
-(4, 1),
-(5, 1),
-(6, 1),
-(7, 1),
-(8, 1),
-(9, 1),
-(10, 1),
-(2, 2),
-(3, 2),
-(4, 3),
-(5, 3),
-(6, 4),
-(7, 4),
-(8, 5),
-(9, 5)
-;
+('123', 'John', 'Doe', '1234567890', 'john@example.com', '1990-01-01', NULL, 'O+'),
+('456', 'Jane', 'Smith', '0987654321', 'jane@example.com', '1992-02-02', NULL, 'A-'),
+('789', 'Bob', 'Johnson', '1122334455', 'bob@example.com', '1985-03-03', NULL, 'B+');
 
--- Step 1: Insert into the User table
-INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('coachPass123', 'Alice', 'Smith', '0987654321', 'alice.smith@example.com', '1985-07-20', 'None', 'A+');
+-- Retrieve user IDs for the inserted users
+SELECT user_id FROM User WHERE email IN ('john@example.com', 'jane@example.com', 'bob@example.com');
 
--- Step 2: Insert into the Pool_Staff table (using the user_id from the User table)
-INSERT INTO Pool_Staff (user_id, experience_year, address)
-VALUES (2, 10, '123 Coach Street');
-
--- Step 3: Insert into the Coach table (using the user_id from the Pool_Staff table)
-INSERT INTO Coach (user_id, specialization)
-VALUES (2, 'Swimming Techniques');
-
-INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('securePass456', 'Jane', 'Doe', '9876543210', 'jane.doe@example.com', '1995-07-20', 'None', 'B+');
-
+-- Insert swimmers with different proficiency levels
+-- Assuming the retrieved user IDs are 1, 2, and 3 for John, Jane, and Bob respectively
 INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
-VALUES (3, 'Casual', 'Member', 'Beginner', 'Silver');
+VALUES 
+(1, 'Swimmer', 'Basic', 'Beginner', 'Monthly'),
+(2, 'Swimmer', 'Standard', 'Intermediate', 'Yearly'),
+(3, 'Swimmer', 'Premium', 'Advanced', 'Lifetime');
 
-INSERT INTO Member (user_id, start_date, end_date, paid_private_sessions, paid_group_sessions, free_group_session_credits, eligible_discount)
-VALUES (3, '2025-01-01', '2025-12-31', 0, 0, 0, FALSE);
-
-INSERT INTO User(password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('intermediate123', 'Judith', 'Doe', '5432109876', 'judith.doe@example.com', '1993-08-15', 'None', 'AB+');
-
-INSERT INTO Swimmer (user_id, role, access_level, proficiency, membership_type)
-VALUES (4, 'Casual', 'Member', 'Intermediate', 'Gold');
-
-INSERT INTO Member (user_id, start_date, end_date, paid_private_sessions, paid_group_sessions, free_group_session_credits, eligible_discount)
-VALUES (4, '2025-01-01', '2025-12-31', 0, 0, 0, FALSE);
--- Insert into the User table for Admin
-INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('adminPass123', 'Admin', 'User', '1234567890', 'admin@example.com', NULL, NULL, NULL);
-
-
--- Insert into the Admin table
-INSERT INTO Admin (user_id, admin_password)
-VALUES (LAST_INSERT_ID(), 'adminPass123');
+-- Insert the swimmers into the Member table
+INSERT INTO Member (user_id, start_date, end_date, paid_private_sessions, paid_group_sessions, eligible_discount, free_group_session_credits)
+VALUES
+(1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 1 MONTH), 0, 0, FALSE, 0),
+(2, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 1 YEAR), 5, 10, TRUE, 2),
+(3, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 5 YEAR), 20, 50, TRUE, 10);
 
 INSERT INTO Balance (swimmer_id, current_balance)
 SELECT user_id, 0.00
@@ -374,184 +318,224 @@ WHERE user_id NOT IN (SELECT swimmer_id FROM Balance);
 INSERT INTO Balance (swimmer_id, current_balance)
 VALUES 
 (1, 500.00),  -- John Doe's initial balance
-(3, 800.00),  -- Jane Doe's initial balance
-(4, 0.00)     -- New member Judith Doe
+(2, 800.00),  -- Jane Doe's initial balance
+(3, 0.00)     -- New member Judith Doe
 ON DUPLICATE KEY UPDATE current_balance = VALUES(current_balance);
 
 INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date, notes)
 VALUES 
 (1, 500.00, 'Add Balance', '2025-01-01 08:00:00', ''),  -- John Doe adds balance
-(3, 100.00, 'Add Balance', '2025-01-02 10:00:00', '');  -- Jane Doe adds balance
+(2, 100.00, 'Add Balance', '2025-01-02 10:00:00', '');  -- Jane Doe adds balance
 
 
--- Insert into the Session table
-INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id, session_fee)
-VALUES 
-('2025-01-01 08:00:00', '2025-01-01 09:00:00', NULL, 1, 1, 100.00),
-('2025-01-02 10:00:00', '2025-01-02 11:00:00', NULL, 1, 1, 120.00),
-('2025-01-03 14:00:00', '2025-01-03 15:00:00', NULL, 1, 1, 150.00),
-('2025-01-04 18:30:00', '2025-01-04 19:30:00', NULL, 1, 1, 200.00),
-('2025-02-01 14:00:00', '2025-02-01 15:00:00', NULL, 1, 1, 180.00),
-('2025-02-01 08:00:00', '2025-02-01 09:00:00', NULL, 1, 2, 200.00),
-('2025-02-02 10:00:00', '2025-02-02 11:00:00', NULL, 1, 2, 320.00),
-('2025-02-01 14:00:00', '2025-02-01 15:00:00', NULL, 1, 2, 350.00),
-('2025-03-01 18:30:00', '2025-03-01 19:30:00', NULL, 1, 2, 400.00),
-('2025-09-01 14:00:00', '2025-09-01 15:00:00', NULL, 1, 2, 280.00),
-('2025-05-01 08:00:00', '2025-05-01 09:00:00', NULL, 1, 1, 100.00),
-('2025-06-02 10:00:00', '2025-06-02 11:00:00', NULL, 1, 1, 120.00),
-('2025-06-03 14:00:00', '2025-06-03 15:00:00', NULL, 1, 1, 150.00),
-('2025-07-04 18:30:00', '2025-07-04 19:30:00', NULL, 1, 1, 200.00),
-('2025-08-01 14:00:00', '2025-08-01 15:00:00', NULL, 1, 1, 380.00),
-('2025-08-01 08:00:00', '2025-08-01 09:00:00', NULL, 1, 2, 500.00),
-('2025-02-10 10:00:00', '2025-02-10 11:00:00', NULL, 1, 2, 420.00),
-('2025-02-11 14:00:00', '2025-02-11 15:00:00', NULL, 1, 2, 350.00),
-('2025-03-12 18:30:00', '2025-01-12 19:30:00', NULL, 1, 2, 400.00),
-('2025-09-02 14:00:00', '2025-09-02 15:00:00', NULL, 1, 2, 480.00),
-('2024-12-25 10:00:00', '2024-12-25 11:00:00', NULL, 1, 1, 100.00), -- Session 21
-('2024-12-28 14:00:00', '2024-12-28 15:00:00', NULL, 1, 1, 120.00); -- Session 22
-
-
-
--- Insert into the Educational_Session table
-INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
-VALUES 
-(1, 2, 'Beginner', 'Basic Swimming Techniques'),
-(2, 2, 'Intermediate', 'Endurance and Technique'),
-(3, 2, 'Advanced', 'Speed and Agility Training'),
-(4, 2, 'Intermediate', 'Dive and Glide'),
-(5, 2, 'Advanced', 'Sprint Techniques'),
-(6, 2, 'Beginner', 'Basic Swimming Techniques'),
-(7, 2, 'Beginner', 'Endurance and Technique'),
-(8, 2, 'Advanced', 'Speed and Agility Training'),
-(9, 2, 'Advanced', 'Dive and Glide'),
-(10, 2, 'Advanced', 'Sprint Techniques'),
-(11, 2, 'Beginner', 'Basic Swimming Techniques'),
-(12, 2, 'Beginner', 'Endurance and Technique'),
-(13, 2, 'Advanced', 'Speed and Agility Training'),
-(14, 2, 'Beginner', 'Dive and Glide'),
-(15, 2, 'Advanced', 'Sprint Techniques'),
-(16, 2, 'Beginner', 'Basic Swimming Techniques'),
-(17, 2, 'Beginner', 'Endurance and Technique'),
-(18, 2, 'Advanced', 'Speed and Agility Training'),
-(19, 2, 'Advanced', 'Dive and Glide'),
-(20, 2, 'Advanced', 'Sprint Techniques'),
-(21, 2, 'Intermediate', 'Endurance and Technique'), -- Session 21
-(22, 2, 'Intermediate', 'Dive and Glide');          -- Session 22
-
-
--- Insert into the Group_Session table
-INSERT INTO Group_Session (session_id, capacity, default_cost)
-VALUES 
-(1, 10, 400.00),
-(2, 8, 500.00),
-(3, 12, 300.00),
-(4, 10, 400.00),
-(6, 8, 500.00),
-(7, 12, 300.00),
-(22, 12, 400.00);
-
-
--- Insert into the Group_Session_Lane table
-INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id)
-VALUES 
-(1, 1, 1),
-(2, 1, 1),
-(3, 1, 1),
-(4, 1, 1),
-(6, 1, 2),
-(7, 1, 2),
-(22, 1, 1);
-
--- Insert remaining sessions into Private_Session
-INSERT INTO Private_Session (session_id, lane_id, pool_id)
-VALUES
-(5, 1, 1),
-(8, 1, 2),
-(9, 1, 2),
-(10, 1, 2),
-(11, 1, 1),
-(12, 1, 1),
-(13, 1, 1),
-(14, 1, 1),
-(15, 1, 1),
-(16, 1, 2),
-(17, 1, 2),
-(18, 1, 2),
-(19, 1, 2),
-(20, 1, 2),
-(21, 1, 1);
-
-
-INSERT INTO Booking_Member (booking_id, session_id, member_id, booking_date)
-VALUES 
-(1, 2, 4, '2024-12-20 10:00:00'), --  "Endurance and Technique" (inter)
-(2, 4, 4, '2024-12-20 11:00:00'),  --  "Dive and Glide" (inter)
-(3, 21, 4, '2024-11-20 11:00:00'), -- Attended session on 25th Dec
-(4, 22, 4, '2024-12-11 11:00:00'); -- Attended session on 28th Dec
- 
-
--- Insert Shift Types
-INSERT INTO Shift (shift_type, start_time, end_time)
-VALUES ('Morning', '2025-01-01 06:00:00', '2025-01-01 14:00:00');
-SET @shift_id_morning = LAST_INSERT_ID();
-
-INSERT INTO Shift (shift_type, start_time, end_time)
-VALUES ('Afternoon', '2025-01-01 14:00:00', '2025-01-01 22:00:00');
-SET @shift_id_afternoon = LAST_INSERT_ID();
-
-INSERT INTO Shift (shift_type, start_time, end_time)
-VALUES ('Evening', '2025-01-01 22:00:00', '2025-01-02 06:00:00');
-SET @shift_id_evening = LAST_INSERT_ID();
-
--- Insert users
+-- Insert Users for the coaches
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('lifeguardPass123', 'Emily', 'Brown', '1112223333', 'emily.brown@example.com', '1995-03-15', 'None', 'O+');
-SET @user_emily = LAST_INSERT_ID();
+VALUES 
+('123', 'Alice', 'Brown', '1231231234', 'alice@example.com', '1980-01-15', NULL, 'O-'),
+('456', 'Tom', 'White', '4564564567', 'tom@example.com', '1985-05-20', NULL, 'A+'),
+('789', 'Sarah', 'Green', '7897897890', 'sarah@example.com', '1990-10-30', NULL, 'B-');
 
-INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('lifeguardPass456', 'Michael', 'Johnson', '4445556666', 'michael.johnson@example.com', '1992-07-10', 'None', 'A-');
-SET @user_michael = LAST_INSERT_ID();
+-- Retrieve user IDs for the inserted coaches
+SELECT user_id FROM User WHERE email IN ('alice@example.com', 'tom@example.com', 'sarah@example.com');
 
-INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('lifeguardPass789', 'Sophia', 'Williams', '7778889999', 'sophia.williams@example.com', '1998-11-25', 'None', 'B+');
-SET @user_sophia = LAST_INSERT_ID();
-
-INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('lifeguardPass101', 'Liam', 'Davis', '1234567891', 'liam.davis@example.com', '1990-12-05', 'None', 'AB-');
-SET @user_liam = LAST_INSERT_ID();
-
-INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
-VALUES ('lifeguardPass102', 'Olivia', 'Miller', '9876543211', 'olivia.miller@example.com', '1997-05-20', 'None', 'O-');
-SET @user_olivia = LAST_INSERT_ID();
-
--- Insert pool staff
+-- Insert into Pool_Staff table for each coach
+-- Assuming the retrieved user IDs are 4, 5, and 6 for Alice, Tom, and Sarah respectively
 INSERT INTO Pool_Staff (user_id, experience_year, address)
 VALUES 
-(@user_emily,   5,  '123 Elm Street'),
-(@user_michael, 8,  '456 Oak Avenue'),
-(@user_sophia,  3,  '789 Pine Lane'),
-(@user_liam,    10, '101 Maple Road'),
-(@user_olivia,  7,  '202 Cedar Drive');
+(4, 10, '123 Elm Street, Springfield'),
+(5, 8, '456 Oak Avenue, Shelbyville'),
+(6, 5, '789 Pine Road, Capital City');
 
--- Insert lifeguards
-INSERT INTO Lifeguard (user_id, certification_level)
-VALUES
-(@user_emily,   'Intermediate'),
-(@user_michael, 'Advanced'),
-(@user_sophia,  'Beginner'),
-(@user_liam,    'Expert'),
-(@user_olivia,  'Intermediate');
-
--- Assign 
-INSERT INTO Guards (pool_id, user_id, shift_id, assignment_date)
+-- Insert into Coach table with specialization details
+INSERT INTO Coach (user_id, specialization)
 VALUES 
-(1, @user_emily,   @shift_id_morning,   '2025-01-01'),
-(2, @user_michael, @shift_id_afternoon, '2025-01-02'),
-(3, @user_sophia,  @shift_id_evening,   '2025-01-03'),
-(4, @user_liam,    @shift_id_morning,   '2025-01-04'),
-(5, @user_olivia,  @shift_id_afternoon, '2025-01-05');
+(4, 'Swimming Techniques and Strokes'),
+(5, 'Endurance and Speed Training'),
+(6, 'Beginner Training and Motivation');
 
--- Pool is now parallel with lifeguard assignments
-UPDATE Pool
-SET has_lifeguard = TRUE
-WHERE pool_id IN (1, 2, 3, 4, 5);
+
+-- Insert Users for the lifeguards
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES 
+('123', 'Michael', 'Blue', '1239876543', 'michael@example.com', '1993-04-15', NULL, 'O+'),
+('456', 'Emily', 'Red', '4561237890', 'emily@example.com', '1995-08-22', NULL, 'A-');
+
+-- Retrieve user IDs for the inserted lifeguards
+SELECT user_id FROM User WHERE email IN ('michael@example.com', 'emily@example.com');
+
+-- Insert into Pool_Staff table for each lifeguard
+-- Assuming the retrieved user IDs are 7 and 8 for Michael and Emily respectively
+INSERT INTO Pool_Staff (user_id, experience_year, address)
+VALUES 
+(7, 4, '321 River Lane, Springfield'),
+(8, 3, '654 Lake View Drive, Shelbyville');
+
+-- Insert into Lifeguard table with certification levels
+INSERT INTO Lifeguard (user_id, certification_level)
+VALUES 
+(7, 'Advanced Lifeguard Certification'),
+(8, 'Intermediate Lifeguard Certification');
+
+-- Insert a User for the admin
+INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
+VALUES 
+('123', 'Sophia', 'Black', '9876543210', 'admin@example.com', '1987-07-10', NULL, 'AB+');
+
+-- Retrieve the user ID for the admin
+SELECT user_id FROM User WHERE email = 'admin@example.com';
+
+-- Insert into Admin table
+-- Assuming the retrieved user ID is 9 for Sophia
+INSERT INTO Admin (user_id, admin_password)
+VALUES 
+(9, '123');
+
+-- Insert two pools into the Pool table
+INSERT INTO Pool (pool_type, depth, length, width, capacity)
+VALUES 
+('Indoor', 2.50, 25.00, 10.00, 50),
+('Outdoor', 3.00, 50.00, 20.00, 100);
+
+-- Retrieve pool IDs for the inserted pools
+SELECT pool_id FROM Pool WHERE pool_type IN ('Indoor', 'Outdoor');
+
+-- Insert four lanes for each pool
+-- Assuming the retrieved pool IDs are 1 for Indoor and 2 for Outdoor
+INSERT INTO Lane (lane_id, pool_id)
+VALUES 
+(1, 1), (2, 1), (3, 1), (4, 1), -- Lanes for the Indoor pool
+(1, 2), (2, 2), (3, 2), (4, 2); -- Lanes for the Outdoor pool
+
+
+-- Insert 10 sessions into the Session table
+INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id, session_fee)
+VALUES
+('2025-01-02 08:00:00', '2025-01-02 09:00:00', NULL, 1, 1, 20.00),
+('2024-01-05 09:30:00', '2024-01-05 10:30:00', NULL, 2, 1, 20.00),
+('2025-01-03 08:00:00', '2025-01-03 09:00:00', NULL, 3, 1, 25.00),
+('2025-01-06 09:30:00', '2025-01-06 10:30:00', NULL, 4, 1, 25.00),
+('2025-01-07 08:00:00', '2025-01-07 09:00:00', NULL, 1, 2, 30.00),
+('2025-01-07 09:30:00', '2025-01-07 10:30:00', NULL, 2, 2, 30.00),
+('2025-01-08 08:00:00', '2025-01-08 09:00:00', NULL, 3, 2, 35.00),
+('2025-01-08 09:30:00', '2025-01-08 10:30:00', NULL, 4, 2, 35.00),
+('2025-01-09 08:00:00', '2025-01-09 09:00:00', NULL, 1, 1, 20.00),
+('2025-01-09 09:30:00', '2025-01-09 10:30:00', NULL, 2, 1, 20.00);
+
+-- Retrieve session IDs for the inserted sessions
+SELECT session_id FROM Session;
+
+-- Insert into Educational_Session using existing coaches and categories
+-- Assuming coach IDs are 4, 5, and 6 for Alice, Tom, and Sarah
+INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
+VALUES
+(1, 4, 'Beginner', 'Basic Strokes and Techniques'),
+(2, 4, 'Intermediate', 'Improving Strokes'),
+(3, 5, 'Intermediate', 'Endurance Training'),
+(4, 5, 'Advanced', 'Speed Optimization'),
+(5, 6, 'Beginner', 'Confidence in Water'),
+(6, 6, 'Intermediate', 'Stroke Transitions'),
+(7, 4, 'Advanced', 'Competitive Training'),
+(8, 5, 'Beginner', 'Water Survival Skills'),
+(9, 6, 'Intermediate', 'Form and Technique'),
+(10, 4, 'Advanced', 'High Performance Strategies');
+
+-- Insert into Group_Session for each educational session
+INSERT INTO Group_Session (session_id, capacity, default_cost)
+VALUES
+(1, 10, 20.00),
+(2, 15, 20.00),
+(3, 12, 25.00),
+(4, 10, 25.00),
+(5, 20, 30.00),
+(6, 18, 30.00),
+(7, 15, 35.00),
+(8, 12, 35.00),
+(9, 10, 20.00),
+(10, 15, 20.00);
+
+-- Assign lanes to group sessions (one lane per session for simplicity)
+INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id)
+VALUES
+(1, 1, 1),
+(2, 2, 1),
+(3, 3, 1),
+(4, 4, 1),
+(5, 1, 2),
+(6, 2, 2),
+(7, 3, 2),
+(8, 4, 2),
+(9, 1, 1),
+(10, 2, 1);
+
+-- Insert private sessions into the Session table
+INSERT INTO Session (start_time, end_time, medical_restriction, lane_id, pool_id, session_fee)
+VALUES
+('2025-01-01 08:00:00', '2025-01-01 09:00:00', NULL, 1, 1, 50.00),
+('2024-01-10 09:30:00', '2024-01-10 10:30:00', NULL, 2, 1, 50.00),
+('2025-01-02 08:00:00', '2025-01-02 09:00:00', NULL, 3, 1, 60.00),
+('2025-01-11 09:30:00', '2025-01-11 10:30:00', NULL, 4, 1, 60.00),
+('2025-01-12 08:00:00', '2025-01-12 09:00:00', NULL, 1, 2, 70.00),
+('2025-01-12 09:30:00', '2025-01-12 10:30:00', NULL, 2, 2, 70.00),
+('2025-01-13 08:00:00', '2025-01-13 09:00:00', NULL, 3, 2, 80.00),
+('2025-01-13 09:30:00', '2025-01-13 10:30:00', NULL, 4, 2, 80.00);
+
+-- Retrieve session IDs for the inserted sessions
+SELECT session_id FROM Session;
+
+-- Insert into Educational_Session using existing coaches and categories
+-- Assuming coach IDs are 4, 5, and 6 for Alice, Tom, and Sarah
+INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
+VALUES
+(11, 4, 'Beginner', 'Personalized Basic Strokes'),
+(12, 4, 'Intermediate', 'Tailored Stroke Improvement'),
+(13, 5, 'Intermediate', 'Custom Endurance Training'),
+(14, 5, 'Advanced', 'Individual Speed Optimization'),
+(15, 6, 'Beginner', 'Confidence Building'),
+(16, 6, 'Intermediate', 'Private Stroke Refinement'),
+(17, 4, 'Advanced', 'High Performance One-on-One'),
+(18, 5, 'Beginner', 'Individual Survival Skills');
+
+-- Insert into Private_Session, assigning lanes and pools
+INSERT INTO Private_Session (session_id, lane_id, pool_id)
+VALUES
+(11, 1, 1),
+(12, 2, 1),
+(13, 3, 1),
+(14, 4, 1),
+(15, 1, 2),
+(16, 2, 2),
+(17, 3, 2),
+(18, 4, 2);
+
+-- Insert two past group educational sessions into Booking_Member
+-- Assuming session IDs 1 and 2 correspond to past group educational sessions
+INSERT INTO Booking_Member (session_id, member_id, booking_date)
+VALUES
+(1, 1, '2025-01-01'), -- Past group session 1
+(2, 1, '2025-01-02'); -- Past group session 2
+
+-- Insert one future private educational session into Booking_Member
+-- Assuming session ID 11 corresponds to a future private educational session
+INSERT INTO Booking_Member (session_id, member_id, booking_date)
+VALUES
+(11, 1, '2025-01-09'); -- Future private session
+
+
+-- Insert one past group educational session into Booking_Member
+-- Assuming session ID 3 corresponds to a past group educational session
+INSERT INTO Booking_Member (session_id, member_id, booking_date)
+VALUES
+(3, 2, '2025-01-03'); -- Past group session
+
+-- Insert two past private educational sessions into Booking_Member
+-- Assuming session IDs 12 and 13 correspond to past private educational sessions
+INSERT INTO Booking_Member (session_id, member_id, booking_date)
+VALUES
+(12, 2, '2025-01-04'), -- Past private session 1
+(13, 2, '2025-01-05'); -- Past private session 2
+
+-- Insert one future group educational session into Booking_Member
+-- Assuming session ID 4 corresponds to a future group educational session
+INSERT INTO Booking_Member (session_id, member_id, booking_date)
+VALUES
+(4, 2, '2025-01-10');
