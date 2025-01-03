@@ -1076,7 +1076,27 @@ def lifeguard_dashboard():
     if 'loggedin' not in session or session.get('user_type') != 'Lifeguard':
         flash("Unauthorized access!", "danger")
         return redirect(url_for('login'))
-    return render_template('lifeguard_dashboard.html')
+
+    lifeguard_id = session['userid']
+    cur = mysql.connection.cursor()
+
+    cur.execute("""
+        SELECT s.shift_type, 
+               s.start_time, 
+               s.end_time, 
+               g.assignment_date,
+               p.pool_type
+        FROM Guards g
+        JOIN Shift s ON g.shift_id = s.shift_id
+        JOIN Pool p  ON g.pool_id = p.pool_id
+        WHERE g.user_id = %s
+        ORDER BY g.assignment_date ASC, s.start_time ASC
+    """, (lifeguard_id,))
+    schedule = cur.fetchall()
+
+    cur.close()
+
+    return render_template('lifeguard_dashboard.html', schedule=schedule)
 
 @app.route('/logout')
 def logout():

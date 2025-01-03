@@ -284,7 +284,6 @@ END;
 -- Revert the delimiter back to the default
 DELIMITER ;
 
-
 -- Insert Users for the swimmers
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
 VALUES 
@@ -309,24 +308,6 @@ VALUES
 (1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 1 MONTH), 0, 0, FALSE, 0),
 (2, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 1 YEAR), 5, 10, TRUE, 2),
 (3, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 5 YEAR), 20, 50, TRUE, 10);
-
-INSERT INTO Balance (swimmer_id, current_balance)
-SELECT user_id, 0.00
-FROM Swimmer
-WHERE user_id NOT IN (SELECT swimmer_id FROM Balance);
-
-INSERT INTO Balance (swimmer_id, current_balance)
-VALUES 
-(1, 500.00),  -- John Doe's initial balance
-(2, 800.00),  -- Jane Doe's initial balance
-(3, 0.00)     -- New member Judith Doe
-ON DUPLICATE KEY UPDATE current_balance = VALUES(current_balance);
-
-INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date, notes)
-VALUES 
-(1, 500.00, 'Add Balance', '2025-01-01 08:00:00', ''),  -- John Doe adds balance
-(2, 100.00, 'Add Balance', '2025-01-02 10:00:00', '');  -- Jane Doe adds balance
-
 
 -- Insert Users for the coaches
 INSERT INTO User (password, first_name, surname, phone, email, date_of_birth, medical_conditions, blood_type)
@@ -538,4 +519,37 @@ VALUES
 -- Assuming session ID 4 corresponds to a future group educational session
 INSERT INTO Booking_Member (session_id, member_id, booking_date)
 VALUES
-(4, 2, '2025-01-10');
+(4, 2, '2025-01-10'); 
+
+INSERT INTO Comment (rating_id, user_id, session_id, rating, comment, rating_date)
+VALUES
+(1, 1, 1, 5, 'Excellent session, very informative and enjoyable!', '2025-01-02'),
+(2, 1, 2, 4, 'Good session, but the pace was a bit fast.', '2025-01-02'),
+(3, 2, 3, 3, 'Average session, could be more interactive.', '2025-01-02'),
+(5, 2, 13, 1, 'Poor experience, needs a lot of improvement.', '2025-01-02');
+
+INSERT INTO Shift (shift_type, start_time, end_time)
+VALUES
+('Morning Shift', '09:00:00', '14:00:00'),
+('Afternoon Shift', '14:00:00', '19:00:00'),
+('Evening Shift', '19:00:00', '00:00:00'),
+('Night Shift', '00:00:00', '06:00:00'),
+('Early Morning Shift', '06:00:00', '09:00:00');
+
+
+INSERT INTO Balance (swimmer_id, current_balance)
+SELECT user_id, 0.00
+FROM Swimmer
+WHERE user_id NOT IN (SELECT swimmer_id FROM Balance);
+
+INSERT INTO Balance (swimmer_id, current_balance)
+VALUES 
+(1, 500.00),  -- John Doe's initial balance
+(2, 800.00),  -- Jane Doe's initial balance
+(3, 0.00)     -- New member Judith Doe
+ON DUPLICATE KEY UPDATE current_balance = VALUES(current_balance);
+
+INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date, notes)
+VALUES 
+(1, 500.00, 'Add Balance', '2025-01-01 08:00:00', ''),  -- John Doe adds balance
+(2, 100.00, 'Add Balance', '2025-01-02 10:00:00', '');  -- Jane Doe adds balance
