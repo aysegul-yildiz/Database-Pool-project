@@ -82,6 +82,18 @@ CREATE TABLE Balance (
     FOREIGN KEY (swimmer_id) REFERENCES Swimmer(user_id) ON DELETE CASCADE
 );
 
+DELIMITER //
+
+CREATE TRIGGER after_swimmer_insert
+AFTER INSERT ON Swimmer
+FOR EACH ROW
+BEGIN
+    INSERT INTO Balance (swimmer_id, current_balance)
+    VALUES (NEW.user_id, 0.00);
+END;
+//
+
+DELIMITER ;
 
 CREATE TABLE Transaction (
     transaction_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -345,12 +357,18 @@ INSERT INTO Admin (user_id, admin_password)
 VALUES (LAST_INSERT_ID(), 'adminPass123');
 
 INSERT INTO Balance (swimmer_id, current_balance)
+SELECT user_id, 0.00
+FROM Swimmer
+WHERE user_id NOT IN (SELECT swimmer_id FROM Balance);
+
+INSERT INTO Balance (swimmer_id, current_balance)
 VALUES 
 (1, 500.00),  -- John Doe's initial balance
 (3, 100.00),  -- Jane Doe's initial balance
-(4, 0.00); 
+(4, 0.00)     -- New member Judith Doe
+ON DUPLICATE KEY UPDATE current_balance = VALUES(current_balance);
 
-INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date,notes)
+INSERT INTO Transaction (swimmer_id, amount, transaction_type, transaction_date, notes)
 VALUES 
 (1, 500.00, 'Add Balance', '2025-01-01 08:00:00', ''),  -- John Doe adds balance
 (3, 100.00, 'Add Balance', '2025-01-02 10:00:00', '');  -- Jane Doe adds balance

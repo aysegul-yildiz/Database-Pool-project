@@ -196,7 +196,7 @@
 <body>
     <header>
         <h1>Welcome, {{ session['first_name'] }}</h1>
-        <p>Current Balance: ${{ current_balance }}</p>
+        <p>Current Balance: {{ current_balance }} TL</p>
         <p>Paid Private Sessions: {{ paid_private_sessions }}</p>
         <p>Free Group Session Credits: {{ free_group_session_credits }}</p>
         <nav>
