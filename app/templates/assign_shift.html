@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Assign Shift</title>
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+      rel="stylesheet"
+    />
+    <style>
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #fefefe;
+            color: #333;
+        }
+
+        header {
+            background-color: #d7e3fc;
+            color: #444;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #c3daf7;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+        }
+
+        nav a {
+            margin-left: 1rem;
+            color: #444;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        nav a:hover {
+            border-bottom: 2px solid #888;
+        }
+
+        main {
+            flex: 1;
+            padding: 2rem;
+            max-width: 700px;
+            margin: 2rem auto;
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            margin-top: 1rem;
+            font-weight: 600;
+        }
+
+        input,
+        select {
+            padding: 0.5rem;
+            margin-top: 0.5rem;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+
+        button {
+            margin-top: 1.5rem;
+            padding: 0.75rem;
+            background-color: #6c7ae0;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #5a68c1;
+        }
+
+        .alert {
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 5px;
+        }
+
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+
+        footer {
+            text-align: center;
+            padding: 1rem;
+            background-color: #d7e3fc;
+            color: #444;
+            font-size: 0.85rem;
+            margin-top: 2rem;
+            border-top: 2px solid #c3daf7;
+        }
+    </style>
+  </head>
+  <body>
+    <header>
+        <h1>Assign Shift</h1>
+        <nav>
+            <a href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('logout') }}">Logout</a>
+        </nav>
+    </header>
+
+    <main>
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                {{ message }}
+                </div>
+            {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+      <h3>Assign Shift to Lifeguard</h3>
+      <form method="post">
+        <label for="pool_id">Select Pool:</label>
+        <select id="pool_id" name="pool_id" required>
+            <option value="">--Select Pool--</option>
+            {% for pool in pools %}
+                <option value="{{ pool.pool_id }}">{{ pool.pool_type }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="user_id">Select Lifeguard:</label>
+        <select id="user_id" name="user_id" required>
+            <option value="">--Select Lifeguard--</option>
+            {% for lifeguard in lifeguards %}
+                <option value="{{ lifeguard.user_id }}">{{ lifeguard.first_name }} {{ lifeguard.surname }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="shift_id">Select Shift:</label>
+        <select id="shift_id" name="shift_id" required>
+            <option value="">--Select Shift--</option>
+            {% for shift in shifts %}
+                <option value="{{ shift.shift_id }}">
+                {{ shift.shift_type }} ({{ shift.start_time }} - {{ shift.end_time }})
+                </option>
+            {% endfor %}
+        </select>
+
+        <label for="assignment_date">Assignment Date:</label>
+        <input type="date" id="assignment_date" name="assignment_date" required />
+
+        <button type="submit"><i class="fas fa-calendar-plus"></i> Assign Shift</button>
+      </form>
+    </main>
+
+    <footer>&copy; 2024 Pool Management System. All rights reserved.</footer>
+  </body>
+</html>
