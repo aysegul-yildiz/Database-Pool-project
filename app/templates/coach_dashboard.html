@@ -6,7 +6,16 @@
     <title>Coach Dashboard</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
     <style>
+        html,
         body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             margin: 0;
             padding: 0;
@@ -44,6 +53,7 @@
         }
 
         main {
+            flex: 1;
             padding: 2rem;
             max-width: 900px;
             margin: 2rem auto;

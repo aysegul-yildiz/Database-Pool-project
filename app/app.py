@@ -6,6 +6,7 @@ from MySQLdb.cursors import DictCursor
 from datetime import datetime, timedelta
 from apscheduler.schedulers.background import BackgroundScheduler
 import atexit
+import MySQLdb
 
 app = Flask(__name__)
 app.config.from_object('config.Config')
@@ -461,7 +462,7 @@ def register_lifeguard():
             certification_level = request.form.get('certification_level')
             date_of_birth = request.form.get('date_of_birth')
             address = request.form.get('address') or "Unknown"
-            shift_schedule = request.form.get('shift_schedule') or "Unassigned"
+            #shift_schedule = request.form.get('shift_schedule') or "Unassigned"
 
             if not all([first_name, surname, phone, email, password, certification_level]):
                 flash("All fields are required!", "danger")
@@ -477,15 +478,16 @@ def register_lifeguard():
 
             # Insert into Pool_Staff table
             cur.execute("""
-                INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
-                VALUES (%s, %s, %s, %s)
-            """, (user_id, 0, shift_schedule, address))
+                INSERT INTO Pool_Staff (user_id, experience_year, address)
+                VALUES (%s, %s, %s)
+            """, (user_id, 0, address))
 
             # Insert into Lifeguard table
             cur.execute("""
                 INSERT INTO Lifeguard (user_id, certification_level)
                 VALUES (%s, %s)
             """, (user_id, certification_level))
+
             mysql.connection.commit()
             flash("Lifeguard registered successfully!", "success")
             return redirect(url_for('admin_dashboard'))
@@ -496,6 +498,58 @@ def register_lifeguard():
             cur.close()
     
     return render_template('register_lifeguard.html')
+
+@app.route('/admin/assign_shift', methods=['GET', 'POST'])
+def assign_shift():
+    if 'loggedin' not in session or session.get('user_type') != 'Admin':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    #POST:
+    if request.method == 'POST':
+        pool_id = request.form.get('pool_id')
+        user_id = request.form.get('user_id')  # Lifeguard ID
+        shift_id = request.form.get('shift_id')
+        assignment_date = request.form.get('assignment_date')
+
+        if not all([pool_id, user_id, shift_id, assignment_date]):
+            flash("All fields are required!", "danger")
+            return redirect(url_for('assign_shift'))
+
+        try:
+            cur = mysql.connection.cursor()
+            cur.execute("""
+                INSERT INTO Guards (pool_id, user_id, shift_id, assignment_date)
+                VALUES (%s, %s, %s, %s)
+            """, (pool_id, user_id, shift_id, assignment_date))
+            mysql.connection.commit()
+            flash("Shift assigned successfully!", "success")
+        except MySQLdb.Error as e:
+            mysql.connection.rollback()
+            flash(f"Error assigning shift: {e}", "danger")
+        finally:
+            cur.close()
+        return redirect(url_for('view_assignments'))
+
+    # GET: 
+    cur = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
+    cur.execute("SELECT pool_id, pool_type FROM Pool")
+    pools = cur.fetchall()
+    cur.execute("""SELECT L.user_id, U.first_name, U.surname
+            FROM Lifeguard L
+            JOIN User U ON L.user_id = U.user_id
+            ORDER BY U.first_name, U.surname""")
+    lifeguards = cur.fetchall()
+    cur.execute("SELECT shift_id, shift_type, start_time, end_time FROM Shift")
+    shifts = cur.fetchall()
+
+    app.logger.debug(f"Pools: {pools}")
+    app.logger.debug(f"Lifeguards: {lifeguards}")
+    app.logger.debug(f"Shifts: {shifts}")
+
+    cur.close()
+
+    return render_template('assign_shift.html', pools=pools, lifeguards=lifeguards, shifts=shifts)
 
 @app.route('/admin/register_coach', methods=['GET', 'POST'])
 def register_coach():
@@ -513,7 +567,7 @@ def register_coach():
             specialization = request.form.get('specialization')
             date_of_birth = request.form.get('date_of_birth')
             address = request.form.get('address') or "Unknown"
-            shift_schedule = request.form.get('shift_schedule') or "Unassigned"
+            #shift_schedule = request.form.get('shift_schedule') or "Unassigned"
 
             if not all([first_name, surname, phone, email, password, specialization]):
                 flash("All fields are required!", "danger")
@@ -529,9 +583,9 @@ def register_coach():
 
             # Insert into Pool_Staff table
             cur.execute("""
-                INSERT INTO Pool_Staff (user_id, experience_year, shift_schedule, address)
-                VALUES (%s, %s, %s, %s)
-            """, (user_id, 0, shift_schedule, address))
+                INSERT INTO Pool_Staff (user_id, experience_year, address)
+                VALUES (%s, %s, %s)
+            """, (user_id, 0, address))
 
             # Insert into Coach table
             cur.execute("""
@@ -548,6 +602,165 @@ def register_coach():
             cur.close()
 
     return render_template('register_coach.html')
+
+
+@app.route('/admin/view_assignments')
+def view_assignments():
+    """
+    Display all lifeguard assignments.
+    """
+    # Check if the user is logged in and is an admin
+    if 'loggedin' not in session or session.get('user_type') != 'Admin':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+    
+    try:
+        cur = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
+        # SQL query to fetch assignments with necessary joins
+        query = """
+            SELECT 
+                G.pool_id,
+                G.user_id,
+                G.shift_id,
+                U.first_name,
+                U.surname,
+                P.pool_type,
+                S.shift_type,
+                S.start_time,
+                S.end_time,
+                G.assignment_date
+            FROM Guards G
+            JOIN Lifeguard L ON G.user_id = L.user_id
+            JOIN User U ON L.user_id = U.user_id
+            JOIN Pool P ON G.pool_id = P.pool_id
+            JOIN Shift S ON G.shift_id = S.shift_id
+            ORDER BY G.assignment_date DESC, P.pool_type ASC, S.start_time ASC
+        """
+        cur.execute(query)
+        assignments = cur.fetchall()
+        return render_template('view_assignments.html', assignments=assignments)
+    except MySQLdb.Error as e:
+        flash(f"Error fetching assignments: {e}", "danger")
+        return redirect(url_for('admin_dashboard'))
+    finally:
+        cur.close()
+@app.route('/admin/delete_assignment/<int:pool_id>/<int:user_id>/<int:shift_id>/<string:assignment_date>', methods=['POST'])
+def delete_assignment(pool_id, user_id, shift_id, assignment_date):
+    # authenticate admin
+    if 'loggedin' not in session or session.get('user_type') != 'Admin':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+    
+    cur = mysql.connection.cursor()
+    
+    try:
+        # Delete the assigned shift
+        delete_query = """DELETE FROM Guards 
+                        WHERE pool_id = %s AND user_id = %s AND shift_id = %s AND assignment_date = %s"""
+        cur.execute(delete_query, (pool_id, user_id, shift_id, assignment_date))
+        mysql.connection.commit()
+        
+        if cur.rowcount == 0:
+            flash("Assignment not found or already deleted.", "warning")
+        else:
+            flash("Assignment deleted successfully!", "success")
+        
+        return redirect(url_for('view_assignments'))
+    except MySQLdb.Error as e:
+        mysql.connection.rollback()
+        flash(f"Error deleting assignment: {e}", "danger")
+        return redirect(url_for('view_assignments'))
+    finally:
+        cur.close()
+
+@app.route('/admin/edit_assignment/<int:pool_id>/<int:user_id>/<int:shift_id>/<string:assignment_date>', methods=['GET', 'POST'])
+def edit_assignment(pool_id, user_id, shift_id, assignment_date):
+    # Check if admin
+    if 'loggedin' not in session or session.get('user_type') != 'Admin':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+    
+    cur = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
+    
+    if request.method == 'POST':
+        # form data
+        edited_pool_id = request.form.get('pool_id')
+        edited_shift_id = request.form.get('shift_id')
+        edited_assignment_date = request.form.get('assignment_date')
+        
+        if not all([edited_pool_id, edited_shift_id, edited_assignment_date]):
+            flash("All fields are required!", "danger")
+            return redirect(url_for('edit_assignment',pool_id=pool_id, user_id=user_id, shift_id=shift_id, assignment_date=assignment_date))
+        
+        try:
+            check_query = """
+                SELECT 1
+                FROM Guards
+                WHERE pool_id = %s AND user_id = %s AND shift_id = %s AND assignment_date = %s
+            """
+            cur.execute(check_query, (edited_pool_id, user_id, edited_shift_id, edited_assignment_date))
+            duplicate = cur.fetchone()
+
+            if duplicate:
+                flash("The updated assignment conflicts with an existing one. Please choose a different combination.", "danger")
+                return redirect(url_for('edit_assignment', pool_id=pool_id, user_id=user_id, shift_id=shift_id, assignment_date=assignment_date))
+
+            update_query = """
+                UPDATE Guards
+                SET pool_id = %s,
+                    shift_id = %s,
+                    assignment_date = %s
+                WHERE pool_id = %s AND user_id = %s AND shift_id = %s AND assignment_date = %s
+            """
+            cur.execute(update_query, (edited_pool_id, edited_shift_id, edited_assignment_date, pool_id, user_id, shift_id, assignment_date))
+            mysql.connection.commit()
+            flash("Assignment updated successfully!", "success")
+            return redirect(url_for('view_assignments'))
+        except MySQLdb.Error as e:
+            mysql.connection.rollback()
+            flash(f"Error updating assignment: {e}", "danger")
+            return redirect(url_for('edit_assignment',  pool_id=pool_id, user_id=user_id, shift_id=shift_id, assignment_date=assignment_date))
+        finally:
+            cur.close()
+    else:
+        # GET yo pre-fill
+        try:
+            fetch_query = """
+                SELECT 
+                    G.pool_id,
+                    G.user_id,
+                    G.shift_id,
+                    U.first_name,
+                    U.surname,
+                    G.pool_id,
+                    G.shift_id,
+                    G.assignment_date
+                FROM Guards G
+                JOIN Lifeguard L ON G.user_id = L.user_id
+                JOIN User U ON L.user_id = U.user_id
+                WHERE G.pool_id = %s AND G.user_id = %s AND G.shift_id = %s AND G.assignment_date = %s
+            """
+            cur.execute(fetch_query, (pool_id, user_id, shift_id, assignment_date))
+            assignment = cur.fetchone()
+            
+            if not assignment:
+                flash("Assignment not found.", "danger")
+                return redirect(url_for('view_assignments'))
+            
+            # Fetch all pools for the dropdown
+            cur.execute("SELECT pool_id, pool_type FROM Pool")
+            pools = cur.fetchall()
+            
+            # Fetch all shifts for the dropdown
+            cur.execute("SELECT shift_id, shift_type, start_time, end_time FROM Shift")
+            shifts = cur.fetchall()
+            
+            return render_template('edit_assignment.html', assignment=assignment, pools=pools, shifts=shifts)
+        except MySQLdb.Error as e:
+            flash(f"Error fetching assignment details: {e}", "danger")
+            return redirect(url_for('view_assignments'))
+        finally:
+            cur.close()
 
  # ---------------------ADMIN CREATE REPORT----------------
 @app.route('/admin/create_report', methods=['GET', 'POST'])
@@ -1001,7 +1214,8 @@ def get_available_pools_lanes():
         # Construct datetime strings
         start_datetime = f"{selected_date} {start_time}"
         end_datetime = f"{selected_date} {end_time}" if end_time else f"{selected_date} 23:59:59"
-
+        session_start_time = start_time
+        session_end_time = end_time if end_time else "23:59:59"
         with mysql.connection.cursor() as cur:
             # Query for available pools without lane-specific entries
             cur.execute("""
@@ -1016,7 +1230,16 @@ def get_available_pools_lanes():
                         OR (s.start_time BETWEEN %s AND %s)
                     )
                 WHERE s.session_id IS NULL
-            """, (start_datetime, end_datetime, start_datetime, end_datetime))
+                AND EXISTS (
+                    SELECT 1
+                    FROM Guards g
+                    JOIN Shift sh ON g.shift_id = sh.shift_id
+                    WHERE g.pool_id = p.pool_id
+                      AND g.assignment_date = %s
+                      AND %s >= sh.start_time
+                      AND %s <= sh.end_time
+                )
+            """, (start_datetime, end_datetime, start_datetime, end_datetime, selected_date, session_start_time, session_end_time))
 
             available_pools = cur.fetchall()
 
@@ -1101,9 +1324,9 @@ def register_practice_session():
             # Check if swimmer has attended at least one educational session
             cur.execute("""
                 SELECT COUNT(*) 
-                FROM Booked_Session bs
-                JOIN Educational_Session es ON bs.session_id = es.session_id
-                WHERE bs.user_id = %s
+                FROM Booking_Member bm
+                JOIN Educational_Session es ON bm.session_id = es.session_id
+                WHERE bm.member_id = %s
             """, (swimmer_id,))
             if cur.fetchone()[0] == 0:
                 flash("You must attend at least one Educational Session before registering for a Practice Session.", "danger")
