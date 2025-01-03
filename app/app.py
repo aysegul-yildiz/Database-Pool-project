@@ -283,152 +283,116 @@ def get_lanes(pool_id):
 
 @app.route('/create_class', methods=['GET', 'POST'])
 def create_class():
+    if 'loggedin' not in session or session.get('user_type') != 'Coach':
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for('login'))
+
+    coach_id = session['userid']  # Use the logged-in coach's ID
+
     if request.method == 'POST':
         try:
-            # grab fields from form:
-            session_type = request.form.get('session_type', None)  # 'group' or 'private'
-            coach_id = request.form['coach_id']
+            # Retrieve form fields
+            session_type = request.form.get('session_type')
             start_time = request.form['start_time']
             end_time = request.form['end_time']
             pool_id = request.form['pool_id']
 
             single_lane_id = request.form.get('single_lane_id', None)
-            multiple_lanes = request.form.getlist('lane_ids')  # format looks like this: ["1-1","2-1"]
-            
-            session_fee = request.form.get('price')    # <-- Not in schema, you may need to store it Habibe pushed changes on that check it
-            capacity = request.form.get('capacity')  # only for session_type: group            
-            category_level = request.form.get('category_level', None)
-            focus_area = request.form.get('focus_area', None)  
-            min_age = request.form.get('min_age', None)
-            max_age = request.form.get('max_age', None)
-            gender_restriction = request.form.get('gender_restriction', None)
-            
-            cur = mysql.connection.cursor(DictCursor)
+            multiple_lanes = request.form.getlist('lane_ids')
+            session_fee = request.form.get('price')
+            capacity = request.form.get('capacity')
+            category_level = request.form.get('category_level')
+            focus_area = request.form.get('focus_area', None)
 
-            #Validate times and check coach
-            start_time_parsed = start_time.replace("T"," ")  # "2024-01-01 08:00"
-            end_time_parsed = end_time.replace("T"," ")
-
-            start_time_obj = datetime.strptime(start_time_parsed, "%Y-%m-%d %H:%M")
-            end_time_obj = datetime.strptime(end_time_parsed, "%Y-%m-%d %H:%M")
+            start_time_obj = datetime.strptime(start_time.replace("T", " "), "%Y-%m-%d %H:%M")
+            end_time_obj = datetime.strptime(end_time.replace("T", " "), "%Y-%m-%d %H:%M")
 
             if start_time_obj >= end_time_obj:
                 flash("End time must be after start time!", "danger")
                 return render_template('create_class.html')
 
-            # Validate coach_id
-            cur.execute("SELECT * FROM Coach WHERE user_id = %s", (coach_id,))
-            coach = cur.fetchone()
-            if not coach:
-                flash("Invalid coach ID!", "danger")
-                cur.close()
-                return render_template('create_class.html')
+            cur = mysql.connection.cursor(DictCursor)
 
-            lane_id = single_lane_id
-            # Check if there is time overlap in the same pool/lane
+            # Validate time overlap
             if session_type == 'private':
+                # Validation logic for private session
                 cur.execute("""
-                    SELECT COUNT(*) AS overlap_count 
+                    SELECT COUNT(*) AS overlap_count
                     FROM Session
                     WHERE pool_id = %s AND lane_id = %s
                     AND (
-                            (%s BETWEEN start_time AND end_time)
-                            OR (%s BETWEEN start_time AND end_time)
-                            OR (start_time BETWEEN %s AND %s)
-                        )
-                """, (pool_id, lane_id, start_time_parsed, end_time_parsed,
-                    start_time_parsed, end_time_parsed))
+                        (%s BETWEEN start_time AND end_time)
+                        OR (%s BETWEEN start_time AND end_time)
+                        OR (start_time BETWEEN %s AND %s)
+                    )
+                """, (pool_id, single_lane_id, start_time, end_time, start_time, end_time))
             elif session_type == 'group':
-                lanes_to_check = [int(item.split('-')[0]) for item in multiple_lanes]
-
-                if not lanes_to_check:
+                # Validation logic for group session
+                lane_ids = [int(item.split('-')[0]) for item in multiple_lanes]
+                if not lane_ids:
                     flash("No lanes selected for group session!", "danger")
-                    return render_template('create_class.html', pools=[], lanes=[])
-                
-                lanePlaceholders = ', '.join(['%s'] * len(lanes_to_check))
+                    return render_template('create_class.html')
+
                 query = f"""
                     SELECT COUNT(*) AS overlap_count
                     FROM Session s
                     LEFT JOIN Group_Session_Lane gsl ON s.session_id = gsl.session_id
                     WHERE s.pool_id = %s
-                      AND gsl.lane_id IN ({lanePlaceholders})
-                      AND (
-                            (%s BETWEEN s.start_time AND s.end_time)
-                            OR (%s BETWEEN s.start_time AND s.end_time)
-                            OR (s.start_time BETWEEN %s AND %s)
-                         )
+                    AND gsl.lane_id IN ({', '.join(['%s'] * len(lane_ids))})
+                    AND (
+                        (%s BETWEEN s.start_time AND s.end_time)
+                        OR (%s BETWEEN s.start_time AND s.end_time)
+                        OR (s.start_time BETWEEN %s AND %s)
+                    )
                 """
-                cur.execute(query, (pool_id, *lanes_to_check, start_time_parsed, end_time_parsed, start_time_parsed, end_time_parsed))
+                cur.execute(query, [pool_id, *lane_ids, start_time, end_time, start_time, end_time])
 
-                overlap = cur.fetchone()
-                if overlap['overlap_count'] > 0:
-                    flash("The session overlaps with an existing one!", "danger")
-                    return render_template('create_class.html')
+            overlap = cur.fetchone()
+            if overlap['overlap_count'] > 0:
+                flash("The session overlaps with an existing one!", "danger")
+                return render_template('create_class.html')
 
-            # perform necessary insertions:
-            # may possibly need  "price"/ "fee", add that column if needed.
-            # insert into Session
-            lane_id_for_session = None if session_type == 'group' else single_lane_id # Sets session lane_id to null if it is a group session
+            # Insert session
             cur.execute("""
                 INSERT INTO Session (start_time, end_time, lane_id, pool_id, session_fee)
                 VALUES (%s, %s, %s, %s, %s)
-            """, (start_time_parsed, end_time_parsed, lane_id, pool_id, session_fee))
+            """, (start_time, end_time, single_lane_id, pool_id, session_fee))
             session_id = cur.lastrowid
 
-            # insert into Educational_Session
+            # Insert educational session
             cur.execute("""
                 INSERT INTO Educational_Session (session_id, coach_id, category_level, focus_area)
                 VALUES (%s, %s, %s, %s)
             """, (session_id, coach_id, category_level, focus_area))
 
-            # Insert either into Group_Session or Private_Session
+            # Insert group or private session specifics
             if session_type == 'group':
-                # For a Group Session, insert capacity
                 cur.execute("""
                     INSERT INTO Group_Session (session_id, capacity)
                     VALUES (%s, %s)
                 """, (session_id, capacity))
-
                 for item in multiple_lanes:
                     lane_id, pool_id = map(int, item.split('-'))
-                    cur.execute(
-                        """
+                    cur.execute("""
                         INSERT INTO Group_Session_Lane (session_id, lane_id, pool_id)
                         VALUES (%s, %s, %s)
-                        """,
-                        (session_id, lane_id, pool_id)
-                    )
-
+                    """, (session_id, lane_id, pool_id))
             elif session_type == 'private':
-                if not single_lane_id:
-                    flash("Must pick a lane for a Private Session!", "danger")
-                    cur.close()
-                    return render_template('create_class.html', pools=[], lanes=[])
-
-                # For a Private Session, store the single lane/pool in Private_Session
                 cur.execute("""
                     INSERT INTO Private_Session (session_id, lane_id, pool_id)
                     VALUES (%s, %s, %s)
-                """, (session_id, lane_id, pool_id))
+                """, (session_id, single_lane_id, pool_id))
 
-            else:
-                flash("You must choose a valid session type (Group or Private).", "danger")
-                return render_template('create_class.html')
-
-            # Commit all
             mysql.connection.commit()
             flash("Class created successfully!", "success")
+            return redirect(url_for('create_class'))
 
         except Exception as e:
             mysql.connection.rollback()
-            flash("An error occurred: " + str(e), "danger")
+            flash(f"An error occurred: {e}", "danger")
         finally:
-            if 'cur' in locals():
-                cur.close()
+            cur.close()
 
-        return redirect(url_for('create_class'))
-
-    # On GET, fetch pool/lane data for dropdowns
     cur = mysql.connection.cursor()
     cur.execute("SELECT pool_id, pool_type FROM Pool")
     pools = cur.fetchall()
@@ -437,6 +401,7 @@ def create_class():
     cur.close()
 
     return render_template('create_class.html', pools=pools, lanes=lanes)
+
 
 #----------------------ADMIN DASHBOARD-----------------
 @app.route('/admin')

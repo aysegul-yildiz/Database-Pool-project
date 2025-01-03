@@ -153,8 +153,7 @@
                 <option value="private">Private Session</option>
             </select><br>
 
-            <label for="coach_id">Coach ID:</label>
-            <input type="number" name="coach_id" required><br>
+
 
             <label for="start_time">Start Time:</label>
             <input type="datetime-local" id="start_time" name="start_time" required><br>
@@ -164,8 +163,9 @@
 
             <label for="pool_id">Pool:</label>
             <select name="pool_id" id="pool_id" required>
+                <option value="" selected disabled>Select a Pool</option> <!-- Varsayılan boş seçenek -->
                 {% for pool in pools %}
-                <option value="{{ pool[0] }}">{{ pool[1] }}</option>
+                    <option value="{{ pool[0] }}">{{ pool[1] }}</option>
                 {% endfor %}
             </select><br>
         

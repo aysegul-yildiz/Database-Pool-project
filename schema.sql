@@ -374,7 +374,7 @@ WHERE user_id NOT IN (SELECT swimmer_id FROM Balance);
 INSERT INTO Balance (swimmer_id, current_balance)
 VALUES 
 (1, 500.00),  -- John Doe's initial balance
-(3, 100.00),  -- Jane Doe's initial balance
+(3, 800.00),  -- Jane Doe's initial balance
 (4, 0.00)     -- New member Judith Doe
 ON DUPLICATE KEY UPDATE current_balance = VALUES(current_balance);
 
